@@ -20,5 +20,6 @@ lvdou-core = { path = "../lvdou-core" }
 lvdou-audio = { path = "../lvdou-audio" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
 
 [build-dependencies]
