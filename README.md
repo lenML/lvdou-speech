@@ -8,29 +8,55 @@
 
 `lvdou-speech` 把语音模型和 G2P 模型一起编进可执行文件。Windows 下就是 `lvdou-speech.exe`，不用传 `--model` 或 `--g2p`，也不能切换模型。
 
+默认直接播放，最简只需一句：
+
 ```powershell
-.\lvdou-speech.exe --format wav --output hello.wav "你好，我是绿豆。"
+.\lvdou-speech.exe "好的，收到"
 ```
 
-支持的输出格式：`wav`、`pcm`、`mp3`、`flac`、`opus`、`aac`。省略 `--output` 时，音频会写到标准输出。
+需要保存文件时再指定 `--output`。支持的输出格式：`wav`、`pcm`、`mp3`、`flac`、`opus`、`aac`。
+
+```powershell
+.\lvdou-speech.exe --format wav --output .temp\hello.wav "你好，我是绿豆。"
+```
+
+脚本或管道场景用 `--stdout` 显式输出到标准输出，不会播放：
+
+```powershell
+.\lvdou-speech.exe --stdout --format wav "你好，我是绿豆。" > .temp\hello.wav
+```
 
 常用参数：
 
 | 参数 | 默认值 | 说明 |
 |---|---|---|
-| `--format` | `wav` | 输出格式 |
+| `--output` | 播放 | 保存到文件；省略且未指定 `--stdout` 时直接播放 |
+| `--stdout` | 关闭 | 将编码后的音频写到标准输出，便于管道使用；与 `--output` 互斥 |
+| `--format` | `wav` | 保存文件或写标准输出时的编码格式，直接播放时不使用 |
 | `--speed` | `1.0` | 语速，范围 0.25–4.0 |
-| `--output` | 标准输出 | 输出文件路径 |
+
+直接播放使用系统默认音频输出设备，不经过编码。无法打开设备时会给出提示，可改用 `--output` 或 `--stdout`。
 
 ## 核心版 CLI
 
 `lvdou-speech-core` 不带模型。语音模型和 G2P 模型通过参数传入，适合替换模型或做本地实验。
 
+它和 `lvdou-speech` 一样默认直接播放：
+
 ```powershell
 .\lvdou-speech-core.exe `
   --model .\models\lvdou-89kb.lvd `
   --g2p .\models\g2p.zg2u `
-  --format wav --output hello.wav `
+  "你好，我是绿豆。"
+```
+
+保存文件时加上 `--output`：
+
+```powershell
+.\lvdou-speech-core.exe `
+  --model .\models\lvdou-89kb.lvd `
+  --g2p .\models\g2p.zg2u `
+  --format wav --output .temp\hello.wav `
   "你好，我是绿豆。"
 ```
 
@@ -38,7 +64,7 @@
 
 ```powershell
 .\lvdou-speech-core.exe --model .\models\lvdou-89kb.lvd --pinyin `
-  --format mp3 --output hello.mp3 "ni3 hao3"
+  --format mp3 --output .temp\hello.mp3 "ni3 hao3"
 ```
 
 ## API Server
@@ -73,7 +99,11 @@ curl.exe -X POST http://127.0.0.1:8080/v1/audio/speech `
 
 ## 构建
 
-需要 Rust stable（项目声明 MSRV 1.85，CI 使用最新 stable）。
+需要 Rust stable（项目声明 MSRV 1.88，CI 使用最新 stable）。Linux 构建需要 ALSA 开发库：
+
+```bash
+sudo apt-get install -y libasound2-dev pkg-config
+```
 
 ```powershell
 cargo build --release
