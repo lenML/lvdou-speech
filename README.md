@@ -1,72 +1,52 @@
-# 绿豆 TTS 本地执行（Rust）
+# 🌱 绿豆 TTS
 
-纯 Rust 实现的绿豆 TTS 推理、命令行与 OpenAI 兼容 API 服务，不依赖 Python、ONNX、C++ 运行时或系统 TTS。输出为 24 kHz 单声道音频。
+🦀 用 Rust 写的绿豆 TTS 本地执行器：一个把模型编进程序里的命令行工具，一个可自行接模型的命令行工具，还有一个兼容 OpenAI 接口的本地 API 服务。
 
-> 上游模型与 G2P 权重没有提交到本仓库；运行前请使用 `scripts/fetch-models.ps1` 或手动放置到 `models/`。上游仓库当前未声明许可证，且语音模型训练语料 BZNSYP 限非商业用途；再分发或商用前请自行确认授权。
+[CLI 程序](#cli-program) · [核心版 CLI](#核心版-cli) · [API Server](#api-server) · [模型出处](#模型出处) · [构建](#构建) · [开发与测试](#开发与测试) · [项目结构](#项目结构)
 
-## 能力
+## CLI 程序
 
-- `lvdou-speech`：CLI，支持中文自动转拼音或直接输入带声调拼音，输出 `wav`、`pcm`、`mp3`、`flac`、`opus`、`aac`。
-- `lvdou-speech-server`：HTTP 服务，提供 `POST /v1/audio/speech`、`GET /v1/models`、`GET /health`。
-- OpenAI 风格请求字段：`model`、`input`、`voice`、`response_format`（默认 `mp3`）、`speed`（0.25–4.0）、`stream`。
-- 纯 Rust 依赖：无 `ffmpeg`/`lame`/`espeak-ng` 外部程序；模型权重通过外部路径加载。
-- 核心推理与上游 C++ 参考在相同输入、随机种子下输出长度一致，量化音频误差 ≤ 1 LSB，相关系数 > 0.9999999。
-
-## 快速开始
-
-### 1. 获取模型
-
-模型不进入 Git，放到 `models/`（该目录已被 `.gitignore` 排除）：
+`lvdou-speech` 把语音模型和 G2P 模型一起编进可执行文件。Windows 下就是 `lvdou-speech.exe`，不用传 `--model` 或 `--g2p`，也不能切换模型。
 
 ```powershell
-.\scripts\fetch-models.ps1
+.\lvdou-speech.exe --format wav --output hello.wav "你好，我是绿豆。"
 ```
 
-或手动下载并校验：
+支持的输出格式：`wav`、`pcm`、`mp3`、`flac`、`opus`、`aac`。省略 `--output` 时，音频会写到标准输出。
 
-- `lvdou-89kb.lvd`（89,163 bytes）：
-  `https://raw.githubusercontent.com/di404/lvdou-tts/main/models/lvdou-89kb.lvd`
-  SHA-256 `B7D9B5D5DAD1D80B877DC22A794DA64B4A0D1B809B554A6D5DFD866049E1A018`
-- `g2p.zg2u`（10,318 bytes）：
-  `https://raw.githubusercontent.com/di404/lvdou-tts/main/web/models/g2p.zg2u`
-  SHA-256 `59E8220039D0D700EECD64B282F7C0DD949EFDB1FF514EE8667D17DFCC5A1CBB`
+常用参数：
 
-### 2. 构建
+| 参数 | 默认值 | 说明 |
+|---|---|---|
+| `--format` | `wav` | 输出格式 |
+| `--speed` | `1.0` | 语速，范围 0.25–4.0 |
+| `--output` | 标准输出 | 输出文件路径 |
 
-需要 Rust stable（项目声明 MSRV 1.85，部分纯 Rust 音频编码依赖要求更高版本；CI 使用最新 stable）：
+## 核心版 CLI
 
-```powershell
-cargo build --release
-```
-
-生成：
-
-- `target/release/lvdou-speech`
-- `target/release/lvdou-speech-server`
-
-### 3. CLI
+`lvdou-speech-core` 不带模型。语音模型和 G2P 模型通过参数传入，适合替换模型或做本地实验。
 
 ```powershell
-.\target\release\lvdou-speech.exe `
+.\lvdou-speech-core.exe `
   --model .\models\lvdou-89kb.lvd `
   --g2p .\models\g2p.zg2u `
   --format wav --output hello.wav `
   "你好，我是绿豆。"
 ```
 
-直接输入带声调拼音（不需要 G2P）：
+直接输入带声调拼音时不需要 G2P：
 
 ```powershell
-.\target\release\lvdou-speech.exe --model .\models\lvdou-89kb.lvd --pinyin `
+.\lvdou-speech-core.exe --model .\models\lvdou-89kb.lvd --pinyin `
   --format mp3 --output hello.mp3 "ni3 hao3"
 ```
 
-省略 `--output` 时把音频二进制写到 stdout（便于管道）。`--format` 支持 `wav/pcm/mp3/flac/opus/aac`。
+## API Server
 
-### 4. API 服务
+`lvdou-speech-server` 提供三个端点：`POST /v1/audio/speech`、`GET /v1/models` 和 `GET /health`。
 
 ```powershell
-.\target\release\lvdou-speech-server.exe `
+.\lvdou-speech-server.exe `
   --model .\models\lvdou-89kb.lvd `
   --g2p .\models\g2p.zg2u `
   --host 127.0.0.1 --port 8080
@@ -79,36 +59,31 @@ curl.exe -X POST http://127.0.0.1:8080/v1/audio/speech `
   --output speech.mp3
 ```
 
-端点：
+请求字段与 OpenAI 的 TTS 接口对齐：`model`、`input`、`voice`、`response_format`、`speed`、`stream`。`response_format` 默认是 `mp3`。`voice` 只是兼容字段，所有名称都使用同一个基础音色。
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| POST | `/v1/audio/speech` | 合成音频；`response_format` 默认 `mp3` |
-| GET | `/v1/models` | 列出当前模型 |
-| GET | `/health` | 健康检查，返回采样率与 G2P 是否加载 |
+`stream: true` 只支持 `response_format: "pcm"`。服务端按句子切分后，通过 SSE 返回 `speech.audio.delta`，最后返回 `speech.audio.done`。模型本身没有帧级流式接口，所以首块延迟取决于第一句的合成时间。
 
-`voice` 仅为 OpenAI 兼容字段；绿豆只有一个基础音色，`alloy/echo/fable/onyx/nova/shimmer/lvdou` 均映射到同一模型音色，不伪造多说话人能力。请求 `voice` 为空或含非法字符时返回 400。
+完整字段、错误格式和流式说明见 [docs/api.md](docs/api.md)。
 
-流式：`stream: true` 只支持 `response_format: "pcm"`，按中文/英文句子切分后以 SSE 返回：
+## 模型出处
 
-```text
-data: {"type":"speech.audio.delta","delta":"<base64 PCM>"}
-data: {"type":"speech.audio.done"}
+- 语音模型：[di404/lvdou-tts](https://github.com/di404/lvdou-tts)，仓库内文件为 `models/lvdou-89kb.lvd`。
+- 汉字转拼音模型：[di404/zhima-tts](https://github.com/di404/zhima-tts)，仓库内文件为 `models/g2p.zg2u`。
+- 模型由本项目作者开发，已随仓库提供，构建 `lvdou-speech` 时会直接编进二进制。
+
+## 构建
+
+需要 Rust stable（项目声明 MSRV 1.85，CI 使用最新 stable）。
+
+```powershell
+cargo build --release
 ```
 
-这是服务端分句流式，不是模型内部帧级流式；每个句子仍需要整句推理。
+生成的文件：
 
-## 架构
-
-```
-crates/
-  lvdou-core/    LVD2 模型解析、算术解码、卷积网络、FFT、DSP 声码器、拼音前端、ZG2U G2P
-  lvdou-audio/   音频格式编码、文本分句与拼接
-  lvdou-cli/     lvdou-speech CLI
-  lvdou-server/  lvdou-speech-server（Axum）
-```
-
-细节见 [docs/architecture.md](docs/architecture.md) 与 [docs/api.md](docs/api.md)。
+- `target/release/lvdou-speech`（Windows：`lvdou-speech.exe`）
+- `target/release/lvdou-speech-core`（Windows：`lvdou-speech-core.exe`）
+- `target/release/lvdou-speech-server`（Windows：`lvdou-speech-server.exe`）
 
 ## 开发与测试
 
@@ -118,16 +93,20 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --release
 ```
 
-真实模型的对拍测试会在 `models/lvdou-89kb.lvd` 存在时自动运行；否则跳过，不要求 CI 下载权重。G2P 测试同理读取 `models/zhima-g2p-10kb.zg2u`（或 `LVDOU_G2P_MODEL`）。本地验证可设置：
+`lvdou-core` 的对拍测试读取 `models/lvdou-89kb.lvd`，G2P 测试读取 `models/g2p.zg2u`。仓库已经包含这两个文件，测试不需要额外下载。
 
-```powershell
-$env:LVDOU_MODEL = "models/lvdou-89kb.lvd"
-$env:LVDOU_G2P_MODEL = "models/g2p.zg2u"
-cargo test -p lvdou-core --release
+## 项目结构
+
+```
+crates/
+  lvdou-core/    LVD2 推理、ZG2U G2P、拼音前端、FFT 与 DSP 声码器
+  lvdou-audio/   音频编码、文本分句与拼接
+  lvdou-cli/     lvdou-speech 与 lvdou-speech-core
+  lvdou-server/  lvdou-speech-server（Axum）
 ```
 
-## 模型与许可
+更细的模块划分见 [docs/architecture.md](docs/architecture.md)。
 
-- 本仓库代码为 MIT。
-- 上游 `di404/lvdou-tts` 与 `di404/zhima-tts` 当前未提供 LICENSE 文件；语音模型使用标贝 BZNSYP 语料，上游 README 说明该语料限非商业用途。
-- 因此本仓库不提交、不内嵌权重，只提供独立 Rust 实现与下载脚本；在取得上游作者明确授权前，不应把模型资产作为 MIT 或商业产品再分发。
+## 参考项目
+
+- [second-state/kitten_tts_rs](https://github.com/second-state/kitten_tts_rs)：Rust 原生 TTS 与 OpenAI 兼容服务的工程结构参考。

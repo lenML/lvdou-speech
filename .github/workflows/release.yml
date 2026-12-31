@@ -58,9 +58,10 @@ jobs:
           set -euo pipefail
           mkdir -p "dist/${{ matrix.name }}"
           cp "target/${{ matrix.target }}/release/lvdou-speech" "dist/${{ matrix.name }}/"
+          cp "target/${{ matrix.target }}/release/lvdou-speech-core" "dist/${{ matrix.name }}/"
           cp "target/${{ matrix.target }}/release/lvdou-speech-server" "dist/${{ matrix.name }}/"
           cp README.md LICENSE "dist/${{ matrix.name }}/"
-          chmod +x "dist/${{ matrix.name }}/lvdou-speech" "dist/${{ matrix.name }}/lvdou-speech-server"
+          chmod +x "dist/${{ matrix.name }}/lvdou-speech" "dist/${{ matrix.name }}/lvdou-speech-core" "dist/${{ matrix.name }}/lvdou-speech-server"
           tar -C dist -czf "dist/${{ matrix.name }}.tar.gz" "${{ matrix.name }}"
 
       - name: Package (Windows)
@@ -71,6 +72,7 @@ jobs:
           $dir = "dist/${{ matrix.name }}"
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/lvdou-speech.exe" "$dir/"
+          Copy-Item "target/${{ matrix.target }}/release/lvdou-speech-core.exe" "$dir/"
           Copy-Item "target/${{ matrix.target }}/release/lvdou-speech-server.exe" "$dir/"
           Copy-Item README.md, LICENSE "$dir/"
           Compress-Archive -Path "$dir/*" -DestinationPath "dist/${{ matrix.name }}.zip" -Force

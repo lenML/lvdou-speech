@@ -13,4 +13,3 @@ repository = "https://github.com/lenML/lvdou-speech"
 lto = "thin"
 codegen-units = 1
 strip = true
-

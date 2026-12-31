@@ -5,14 +5,20 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Command-line TTS synthesizer for Lvdou"
+description = "Command-line TTS synthesizers for Lvdou"
 
 [[bin]]
 name = "lvdou-speech"
 path = "src/main.rs"
+
+[[bin]]
+name = "lvdou-speech-core"
+path = "src/core.rs"
 
 [dependencies]
 lvdou-core = { path = "../lvdou-core" }
 lvdou-audio = { path = "../lvdou-audio" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+
+[build-dependencies]

@@ -11,8 +11,8 @@
   - `frontend.rs`：带声调拼音解析与 LVD 音素表。
   - `g2p.rs`：ZG2U 压缩读音表、上下文多音字、数字/英文/变调规则。
 - `lvdou-audio`：音频编码（纯 Rust 依赖）、句子切分、静音拼接。
-- `lvdou-cli`：`lvdou-speech`。
-- `lvdou-server`：`lvdou-speech-server`（Axum + Tokio）。
+- `lvdou-cli`：两个命令行入口，`lvdou-speech` 内嵌模型，`lvdou-speech-core` 读取外部模型。
+- `lvdou-server`：`lvdou-speech-server`（Axum + Tokio），读取外部模型。
 
 ## 推理流水线
 
@@ -28,7 +28,7 @@
 
 ## 数值对齐
 
-`crates/lvdou-core/tests/reference_parity.rs` 在本地模型存在时验证：
+`crates/lvdou-core/tests/reference_parity.rs` 验证：
 
 - 固定输入 `zao3 shang4 hao3 _ jin1 tian1 tian1 qi4 zhen1 bu2 cuo4 _`、seed `0x9E3779B9`。
 - 输出长度 61,696 samples。
@@ -39,7 +39,7 @@ G2P 另有 4 个单元测试，覆盖参考示例、数字/全角、空输入和
 
 ## 模型边界
 
-- 语音模型 `LVD2` 与 G2P `ZG2U` 都是外部文件；仓库不包含权重。
+- 语音模型 `LVD2` 与 G2P `ZG2U` 随仓库提供；`lvdou-speech` 编译时内嵌，`lvdou-speech-core` 与 `lvdou-speech-server` 运行时读取。
 - 模型无内部流式接口；SSE 在服务端按句切分。
 - 当前 `voice` 为兼容字段，所有名称使用同一基础音色。
 - 运行时错误分为 `Io`、`ModelFormat`、`InvalidInput`；CLI/服务层再映射为中文或 OpenAI 风格错误。
