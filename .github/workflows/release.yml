@@ -1,0 +1,105 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create, for example v0.1.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            name: lvdou-speech-x86_64-linux
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            name: lvdou-speech-aarch64-linux
+          - target: x86_64-apple-darwin
+            os: macos-15-intel
+            name: lvdou-speech-x86_64-macos
+          - target: aarch64-apple-darwin
+            os: macos-15
+            name: lvdou-speech-aarch64-macos
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            name: lvdou-speech-x86_64-windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build release binaries
+        run: cargo build --workspace --release --target ${{ matrix.target }}
+
+      - name: Package (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "dist/${{ matrix.name }}"
+          cp "target/${{ matrix.target }}/release/lvdou-speech" "dist/${{ matrix.name }}/"
+          cp "target/${{ matrix.target }}/release/lvdou-speech-server" "dist/${{ matrix.name }}/"
+          cp README.md LICENSE "dist/${{ matrix.name }}/"
+          chmod +x "dist/${{ matrix.name }}/lvdou-speech" "dist/${{ matrix.name }}/lvdou-speech-server"
+          tar -C dist -czf "dist/${{ matrix.name }}.tar.gz" "${{ matrix.name }}"
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = "dist/${{ matrix.name }}"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/lvdou-speech.exe" "$dir/"
+          Copy-Item "target/${{ matrix.target }}/release/lvdou-speech-server.exe" "$dir/"
+          Copy-Item README.md, LICENSE "$dir/"
+          Compress-Archive -Path "$dir/*" -DestinationPath "dist/${{ matrix.name }}.zip" -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/${{ matrix.name }}.tar.gz
+            dist/${{ matrix.name }}.zip
+          if-no-files-found: ignore
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            artifacts/**/*.tar.gz
+            artifacts/**/*.zip
