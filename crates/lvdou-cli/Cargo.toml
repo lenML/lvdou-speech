@@ -1,0 +1,18 @@
+[package]
+name = "lvdou-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Command-line TTS synthesizer for Lvdou"
+
+[[bin]]
+name = "lvdou-speech"
+path = "src/main.rs"
+
+[dependencies]
+lvdou-core = { path = "../lvdou-core" }
+lvdou-audio = { path = "../lvdou-audio" }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }

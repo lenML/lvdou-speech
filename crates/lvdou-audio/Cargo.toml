@@ -1,0 +1,15 @@
+[package]
+name = "lvdou-audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Audio encoding and text chunking helpers for Lvdou TTS"
+
+[dependencies]
+lvdou-core = { path = "../lvdou-core" }
+anyhow = "1"
+chelys = { version = "0.0.4", default-features = false, features = ["mp3", "aac"] }
+flacenc = "0.5.1"
+opus-pure = "0.2.7"

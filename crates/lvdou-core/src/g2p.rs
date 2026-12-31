@@ -72,7 +72,7 @@ impl G2pModel {
 
         let nc_q = take(data, &mut at, MAX_CANDS)?;
         let t_q = take(data, &mut at, 5)?;
-        let py_nib_len = (N_PY + 1) / 2;
+        let py_nib_len = N_PY.div_ceil(2);
         let py_q = take(data, &mut at, py_nib_len)?;
         let gr_p = take(data, &mut at, n_gr)?;
 
@@ -195,8 +195,8 @@ impl G2pModel {
                 let is_year =
                     i - start == 4 && !has_dot && i < normalized.len() && normalized[i] == 0x5E74;
                 if is_year {
-                    for k in start..i {
-                        emit_digit(normalized[k] - '0' as u32, &mut syllables);
+                    for &digit in &normalized[start..i] {
+                        emit_digit(digit - '0' as u32, &mut syllables);
                     }
                 } else {
                     let mut pct_pos = i;
@@ -215,8 +215,8 @@ impl G2pModel {
                     if i - start <= 12 {
                         emit_int_mandarin(value, &mut syllables);
                     } else {
-                        for k in start..i {
-                            emit_digit(normalized[k] - '0' as u32, &mut syllables);
+                        for &digit in &normalized[start..i] {
+                            emit_digit(digit - '0' as u32, &mut syllables);
                         }
                     }
                     if has_dot {
@@ -518,7 +518,8 @@ fn emit_int_mandarin(mut n: u64, out: &mut Vec<Syllable>) {
 }
 
 fn emit_ascii_letter(ch: char, out: &mut Vec<Syllable>) {
-    const MAPS: [(char, &str, u8, Option<(&str, u8)>); 26] = [
+    type LetterMap = (char, &'static str, u8, Option<(&'static str, u8)>);
+    const MAPS: [LetterMap; 26] = [
         ('A', "ei", 1, None),
         ('B', "bi", 4, None),
         ('C', "xi", 1, None),
@@ -569,10 +570,7 @@ fn ascii_match_ci(s: &[u32], i: usize, pat: &str) -> bool {
             return false;
         }
     }
-    if i + pat_bytes.len() < s.len() && is_alpha(s[i + pat_bytes.len()]) {
-        return false;
-    }
-    true
+    !(i + pat_bytes.len() < s.len() && is_alpha(s[i + pat_bytes.len()]))
 }
 
 fn is_hanzi(c: u32) -> bool {
@@ -857,20 +855,35 @@ mod tests {
     fn rejects_empty_input() {
         let Some(model) = model() else { return };
         assert!(matches!(model.convert("   "), Err(G2pError::EmptyOutput)));
-        assert!(matches!(model.convert("123"), Ok(_)));
+        assert!(model.convert("123").is_ok());
     }
 
     #[test]
     fn matches_reference_examples() {
         let Some(model) = model() else { return };
         let cases = [
-            ("早上好，今天天气真不错。", "zao3 shang4 hao3 _ jin1 tian1 tian1 qi4 zhen1 bu2 cuo4 _"),
+            (
+                "早上好，今天天气真不错。",
+                "zao3 shang4 hao3 _ jin1 tian1 tian1 qi4 zhen1 bu2 cuo4 _",
+            ),
             ("你好，世界！", "ni2 hao3 _ shi4 jie4 !"),
             ("今天天气怎么样？", "jin1 tian1 tian1 qi4 zen3 me5 yang4 ?"),
-            ("银行行长在银行里行走", "yin2 hang2 hang2 zhang3 zai4 yin2 hang2 li3 xing2 zou3"),
-            ("2026年增长12.5%", "er4 ling2 er4 liu4 nian2 zeng1 zhang2 bai3 fen1 zhi1 shi2 er4 dian2 wu3"),
-            ("KB WASM TTS AI", "kei1 bi4 wa3 sai4 mu5 ti4 ti4 ai4 si5 ei1 ai4"),
-            ("第一，一年级，一次，一样", "di4 yi1 _ yi4 nian2 ji2 _ yi2 ci4 _ yi2 yang4"),
+            (
+                "银行行长在银行里行走",
+                "yin2 hang2 hang2 zhang3 zai4 yin2 hang2 li3 xing2 zou3",
+            ),
+            (
+                "2026年增长12.5%",
+                "er4 ling2 er4 liu4 nian2 zeng1 zhang2 bai3 fen1 zhi1 shi2 er4 dian2 wu3",
+            ),
+            (
+                "KB WASM TTS AI",
+                "kei1 bi4 wa3 sai4 mu5 ti4 ti4 ai4 si5 ei1 ai4",
+            ),
+            (
+                "第一，一年级，一次，一样",
+                "di4 yi1 _ yi4 nian2 ji2 _ yi2 ci4 _ yi2 yang4",
+            ),
         ];
         for (input, expected) in cases {
             assert_eq!(model.convert(input).unwrap(), expected, "input: {input}");
