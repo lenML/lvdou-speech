@@ -1,9 +1,10 @@
 mod output;
+mod performance;
 mod playback;
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use lvdou_core::{G2pModel, Model, DEFAULT_SEED};
+use lvdou_core::{G2pModel, Model};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -15,15 +16,12 @@ struct Cli {
     /// 语音模型 .lvd 文件
     #[arg(long, value_name = "FILE")]
     model: std::path::PathBuf,
-    /// 汉字转拼音模型 .zg2u 文件（--pinyin 时可省略）
+    /// 汉字拼音表 .bin 或 .zg2u 文件（--pinyin 时可省略）
     #[arg(long, value_name = "FILE")]
     g2p: Option<std::path::PathBuf>,
     /// 直接输入带声调拼音，例如 "ni3 hao3"
     #[arg(long)]
     pinyin: bool,
-    /// 语速，范围 0.25 到 4.0
-    #[arg(long, default_value_t = 1.0)]
-    speed: f32,
     /// 保存或输出到管道时的编码格式（见 --help 中当前构建支持的格式）
     #[arg(long, default_value = "wav")]
     format: String,
@@ -33,6 +31,8 @@ struct Cli {
     /// 将编码后的音频写到标准输出，便于管道使用；不播放
     #[arg(long, conflicts_with = "output")]
     stdout: bool,
+    #[command(flatten)]
+    performance: performance::PerformanceArgs,
     /// 要合成的文本
     #[arg(value_name = "TEXT")]
     text: String,
@@ -47,26 +47,23 @@ impl Cli {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     cli.output_mode().ensure_supported()?;
-    if !(0.25..=4.0).contains(&cli.speed) || !cli.speed.is_finite() {
-        anyhow::bail!("--speed 必须在 0.25 到 4.0 之间");
-    }
-    let reading = if cli.pinyin {
-        cli.text.clone()
+    let model = Model::from_file(&cli.model)
+        .map_err(|error| anyhow::anyhow!("无法加载语音模型：{error}"))?;
+    let audio = if cli.pinyin {
+        cli.performance
+            .synthesize(&model, &cli.text, |text| Ok(text.to_owned()))?
     } else {
         let g2p_path = cli
             .g2p
             .as_ref()
-            .context("合成汉字需要 --g2p <zg2u>，或使用 --pinyin")?;
+            .context("合成汉字需要 --g2p <模型文件>，或使用 --pinyin")?;
         let g2p = G2pModel::from_file(g2p_path)
             .map_err(|error| anyhow::anyhow!("无法加载 G2P 模型：{error}"))?;
-        g2p.convert(&cli.text)
-            .map_err(|error| anyhow::anyhow!("文本转拼音失败：{error}"))?
+        cli.performance.synthesize(&model, &cli.text, |text| {
+            g2p.convert(text)
+                .map_err(|error| anyhow::anyhow!("文本转拼音失败：{error}"))
+        })?
     };
-    let model = Model::from_file(&cli.model)
-        .map_err(|error| anyhow::anyhow!("无法加载语音模型：{error}"))?;
-    let audio = model
-        .synthesize_pinyin(&reading, cli.speed, DEFAULT_SEED)
-        .map_err(|error| anyhow::anyhow!("合成失败：{error}"))?;
     output::write_audio(audio, &cli.format, cli.output_mode())
 }
 
