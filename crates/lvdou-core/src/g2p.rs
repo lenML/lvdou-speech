@@ -1,7 +1,7 @@
-//! ZG2U Mandarin grapheme-to-phoneme model.
+//! Mandarin grapheme-to-phoneme models.
 //!
-//! The model is a compact compressed pronunciation table with contextual
-//! polyphone overrides and deterministic Mandarin normalization rules.
+//! Supports the compact LVP1 pronunciation table and the legacy compressed
+//! ZG2U model, including contextual polyphone rules and tone sandhi.
 
 use std::fmt;
 use std::fs;
@@ -11,6 +11,8 @@ use crate::g2p_pinyin_table::{N_PY, PINYIN_TABLE};
 
 const MAX_CANDS: usize = 3;
 const CDF_TOT: i64 = 16_384;
+const CJK_LO: u32 = 0x4E00;
+const CJK_HI: u32 = 0x9FFF;
 
 /// Errors returned while loading or running the G2P model.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,7 +26,7 @@ pub enum G2pError {
 impl fmt::Display for G2pError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidModel(reason) => write!(f, "invalid ZG2U model: {reason}"),
+            Self::InvalidModel(reason) => write!(f, "invalid G2P model: {reason}"),
             Self::EmptyOutput => write!(f, "input contains no pronounceable syllables"),
         }
     }
@@ -32,7 +34,7 @@ impl fmt::Display for G2pError {
 
 impl std::error::Error for G2pError {}
 
-/// A loaded ZG2U grapheme-to-phoneme model.
+/// A loaded grapheme-to-phoneme model.
 #[derive(Debug, Clone)]
 pub struct G2pModel {
     cps: Vec<u32>,
@@ -43,13 +45,31 @@ pub struct G2pModel {
     k_off: Vec<u32>,
     k_py: Vec<u16>,
     k_tone: Vec<u8>,
+    lvp1: Option<Lvp1Table>,
+}
+
+#[derive(Debug, Clone)]
+struct Lvp1Table {
+    cps: Vec<u32>,
+    syllables: Vec<u16>,
+    defaults: Vec<u16>,
+    rules: Vec<Lvp1Rule>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Lvp1Rule {
+    key: u64,
+    value: u16,
 }
 
 impl G2pModel {
     /// Load a model from raw bytes.
     pub fn from_bytes(data: &[u8]) -> Result<Self, G2pError> {
+        if data.starts_with(b"LVP1") {
+            return Self::from_lvp1(data);
+        }
         if data.len() < 24 || &data[..4] != b"ZG2U" {
-            return Err(G2pError::InvalidModel("missing ZG2U header"));
+            return Err(G2pError::InvalidModel("missing supported G2P header"));
         }
 
         let mut at = 4usize;
@@ -118,10 +138,125 @@ impl G2pModel {
             k_off,
             k_py,
             k_tone,
+            lvp1: None,
         })
     }
 
-    /// Load a model from a `.zg2u` file.
+    fn from_lvp1(data: &[u8]) -> Result<Self, G2pError> {
+        if data.len() < 16 {
+            return Err(G2pError::InvalidModel("truncated LVP1 header"));
+        }
+        if data[4] != 1 {
+            return Err(G2pError::InvalidModel("unsupported LVP1 version"));
+        }
+        let mut header = 6usize;
+        let n_syllables = read_u16(data, &mut header)? as usize;
+        let n_chars = read_u16(data, &mut header)? as usize;
+        let n_polyphones = read_u16(data, &mut header)? as usize;
+        let n_rules = read_u16(data, &mut header)? as usize;
+        let value_bits = read_u16(data, &mut header)? as usize;
+        if n_syllables == 0 || n_chars == 0 || !(1..=16).contains(&value_bits) {
+            return Err(G2pError::InvalidModel("invalid LVP1 counts"));
+        }
+        let encoded_count = n_syllables
+            .checked_mul(5)
+            .ok_or(G2pError::InvalidModel("LVP1 count overflow"))?;
+
+        let mut at = 16usize;
+        let mut syllables = Vec::with_capacity(n_syllables);
+        for _ in 0..n_syllables {
+            let len = *data
+                .get(at)
+                .ok_or(G2pError::InvalidModel("truncated LVP1 syllables"))?
+                as usize;
+            at += 1;
+            let raw = take(data, &mut at, len)?;
+            let name = std::str::from_utf8(raw)
+                .map_err(|_| G2pError::InvalidModel("invalid LVP1 syllable text"))?;
+            let index = PINYIN_TABLE
+                .binary_search(&name)
+                .map_err(|_| G2pError::InvalidModel("unknown LVP1 syllable"))?;
+            syllables.push(index as u16);
+        }
+
+        let bitmap_len = (CJK_HI - CJK_LO + 1).div_ceil(8) as usize;
+        let bitmap = take(data, &mut at, bitmap_len)?;
+        let mut cps = Vec::with_capacity(n_chars);
+        for cp in CJK_LO..=CJK_HI {
+            let bit = (cp - CJK_LO) as usize;
+            if bitmap[bit >> 3] & (1 << (7 - (bit & 7))) != 0 {
+                cps.push(cp);
+            }
+        }
+        if cps.len() != n_chars {
+            return Err(G2pError::InvalidModel("LVP1 character count mismatch"));
+        }
+
+        let default_bytes = (n_chars * value_bits).div_ceil(8);
+        let mut defaults_bits = CompactBitReader::new(take(data, &mut at, default_bytes)?);
+        let mut defaults = Vec::with_capacity(n_chars);
+        for _ in 0..n_chars {
+            let value = defaults_bits.read(value_bits)? as usize;
+            if value >= encoded_count {
+                return Err(G2pError::InvalidModel("invalid LVP1 default reading"));
+            }
+            defaults.push(value as u16);
+        }
+
+        let mut rules_bits = CompactBitReader::new(&data[at..]);
+        let mut rules = Vec::with_capacity(n_rules);
+        let mut previous_rank = 0usize;
+        for _ in 0..n_polyphones {
+            previous_rank = previous_rank
+                .checked_add(rules_bits.read(13)? as usize)
+                .ok_or(G2pError::InvalidModel("LVP1 rule rank overflow"))?;
+            if previous_rank >= n_chars {
+                return Err(G2pError::InvalidModel("invalid LVP1 rule rank"));
+            }
+            let count = rules_bits.read(12)? as usize;
+            for _ in 0..count {
+                let neighbor = rules_bits.read(16)?;
+                if neighbor >> 1 >= CJK_HI - CJK_LO + 1 {
+                    return Err(G2pError::InvalidModel("invalid LVP1 neighbor"));
+                }
+                let value = rules_bits.read(value_bits)? as usize;
+                if value >= encoded_count {
+                    return Err(G2pError::InvalidModel("invalid LVP1 rule reading"));
+                }
+                let key = ((previous_rank as u64) << 17) | neighbor as u64;
+                rules.push(Lvp1Rule {
+                    key,
+                    value: value as u16,
+                });
+            }
+        }
+        if rules.len() != n_rules {
+            return Err(G2pError::InvalidModel("LVP1 rule count mismatch"));
+        }
+        rules.sort_unstable_by_key(|rule| rule.key);
+        if rules.windows(2).any(|pair| pair[0].key == pair[1].key) {
+            return Err(G2pError::InvalidModel("duplicate LVP1 rule"));
+        }
+
+        Ok(Self {
+            cps: Vec::new(),
+            ov2_keys: Vec::new(),
+            ov3_keys: Vec::new(),
+            ov3_vals: Vec::new(),
+            k_nc: Vec::new(),
+            k_off: Vec::new(),
+            k_py: Vec::new(),
+            k_tone: Vec::new(),
+            lvp1: Some(Lvp1Table {
+                cps,
+                syllables,
+                defaults,
+                rules,
+            }),
+        })
+    }
+
+    /// Load a model from a `.zg2u` or `.bin` file.
     pub fn from_file(path: impl AsRef<Path>) -> Result<Self, G2pError> {
         let bytes = fs::read(path).map_err(|_| G2pError::InvalidModel("cannot read model file"))?;
         Self::from_bytes(&bytes)
@@ -303,49 +438,8 @@ impl G2pModel {
             }
 
             if is_hanzi(c) {
-                if let Ok(ki) = self.cps.binary_search(&c) {
-                    let nc = self.k_nc[ki] as usize;
-                    let mut chosen = 0usize;
-                    if nc > 1 {
-                        let cp_p = if i > 0 && is_hanzi(normalized[i - 1]) {
-                            normalized[i - 1]
-                        } else {
-                            0
-                        };
-                        let cp_n = if i + 1 < normalized.len() && is_hanzi(normalized[i + 1]) {
-                            normalized[i + 1]
-                        } else {
-                            0
-                        };
-                        let hashes = [
-                            ctx_hash16(3, cp_p, c, cp_n),
-                            ctx_hash16(2, 0, c, cp_n),
-                            ctx_hash16(1, cp_p, c, 0),
-                        ];
-                        if nc == 2 {
-                            for h in hashes {
-                                if self.ov2_keys.binary_search(&h).is_ok() {
-                                    chosen = 1;
-                                    break;
-                                }
-                            }
-                        } else {
-                            for h in hashes {
-                                if let Ok(pos) = self.ov3_keys.binary_search(&h) {
-                                    if (self.ov3_vals[pos] as usize) < nc {
-                                        chosen = self.ov3_vals[pos] as usize;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    let ent = self.k_off[ki] as usize + chosen;
-                    if let (Some(&py), Some(&tone)) = (self.k_py.get(ent), self.k_tone.get(ent)) {
-                        if let Some(name) = PINYIN_TABLE.get(py as usize) {
-                            syllables.push(Syllable::new(name, tone, 0));
-                        }
-                    }
+                if let Some((name, tone)) = self.lookup_hanzi(&normalized, i) {
+                    syllables.push(Syllable::from_hanzi(name, tone, c));
                 }
                 i += 1;
                 continue;
@@ -375,6 +469,81 @@ impl G2pModel {
         }
         Ok(out)
     }
+
+    fn lookup_hanzi(&self, input: &[u32], index: usize) -> Option<(&'static str, u8)> {
+        let cp = *input.get(index)?;
+        if let Some(table) = &self.lvp1 {
+            let rank = table.cps.binary_search(&cp).ok()?;
+            let find = |neighbor: u32, direction: u64| {
+                if table.cps.binary_search(&neighbor).is_err() {
+                    return None;
+                }
+                let key = ((rank as u64) << 17) | (((neighbor - CJK_LO) as u64) << 1) | direction;
+                table
+                    .rules
+                    .binary_search_by_key(&key, |rule| rule.key)
+                    .ok()
+                    .map(|position| table.rules[position].value)
+            };
+            let value = input
+                .get(index + 1)
+                .and_then(|&neighbor| find(neighbor, 1))
+                .or_else(|| {
+                    index
+                        .checked_sub(1)
+                        .and_then(|previous| input.get(previous))
+                        .and_then(|&neighbor| find(neighbor, 0))
+                })
+                .unwrap_or(table.defaults[rank]);
+            let syllable = *table.syllables.get((value / 5) as usize)? as usize;
+            let name = *PINYIN_TABLE.get(syllable)?;
+            return Some((name, (value % 5 + 1) as u8));
+        }
+
+        let ki = self.cps.binary_search(&cp).ok()?;
+        let nc = self.k_nc.get(ki).copied()? as usize;
+        let mut chosen = 0usize;
+        if nc > 1 {
+            let cp_p = if index > 0 && is_hanzi(input[index - 1]) {
+                input[index - 1]
+            } else {
+                0
+            };
+            let cp_n = if index + 1 < input.len() && is_hanzi(input[index + 1]) {
+                input[index + 1]
+            } else {
+                0
+            };
+            let hashes = [
+                ctx_hash16(3, cp_p, cp, cp_n),
+                ctx_hash16(2, 0, cp, cp_n),
+                ctx_hash16(1, cp_p, cp, 0),
+            ];
+            if nc == 2 {
+                for hash in hashes {
+                    if self.ov2_keys.binary_search(&hash).is_ok() {
+                        chosen = 1;
+                        break;
+                    }
+                }
+            } else {
+                for hash in hashes {
+                    if let Ok(position) = self.ov3_keys.binary_search(&hash) {
+                        if let Some(&value) = self.ov3_vals.get(position) {
+                            if (value as usize) < nc {
+                                chosen = value as usize;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let entry = *self.k_off.get(ki)? as usize + chosen;
+        let py = *self.k_py.get(entry)? as usize;
+        let tone = *self.k_tone.get(entry)?;
+        PINYIN_TABLE.get(py).map(|name| (*name, tone))
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -382,11 +551,29 @@ struct Syllable {
     py: &'static str,
     tone: u8,
     sep: u8,
+    yi: bool,
+    bu: bool,
 }
 
 impl Syllable {
     fn new(py: &'static str, tone: u8, sep: u8) -> Self {
-        Self { py, tone, sep }
+        Self {
+            py,
+            tone,
+            sep,
+            yi: false,
+            bu: false,
+        }
+    }
+
+    fn from_hanzi(py: &'static str, tone: u8, cp: u32) -> Self {
+        Self {
+            py,
+            tone,
+            sep: 0,
+            yi: cp == '一' as u32,
+            bu: cp == '不' as u32,
+        }
     }
 }
 
@@ -397,7 +584,7 @@ fn apply_tone_sandhi(syllables: &mut [Syllable]) {
         }
         let py = syllables[k].py;
         let next_tone = syllables[k + 1].tone;
-        if py == "yi" && syllables[k].tone == 1 {
+        if syllables[k].yi && syllables[k].tone == 1 {
             if k > 0 && syllables[k - 1].py == "di" {
                 continue;
             }
@@ -414,7 +601,7 @@ fn apply_tone_sandhi(syllables: &mut [Syllable]) {
             } else if (1..=3).contains(&next_tone) {
                 syllables[k].tone = 4;
             }
-        } else if py == "bu" && syllables[k].tone == 4 {
+        } else if syllables[k].bu && syllables[k].tone == 4 {
             if k > 0 && syllables[k - 1].py == syllables[k + 1].py {
                 syllables[k].tone = 5;
             } else if next_tone == 4 {
@@ -450,7 +637,9 @@ fn emit_digit(digit: u32, out: &mut Vec<Syllable>) {
     ];
     const DIGIT_T: [u8; 10] = [2, 1, 4, 1, 4, 3, 4, 1, 1, 3];
     if let Some(index) = DIGIT_PY.get(digit as usize) {
-        out.push(Syllable::new(index, DIGIT_T[digit as usize], 0));
+        let mut syllable = Syllable::new(index, DIGIT_T[digit as usize], 0);
+        syllable.yi = digit == 1;
+        out.push(syllable);
     }
 }
 
@@ -626,6 +815,34 @@ fn take<'a>(data: &'a [u8], at: &mut usize, n: usize) -> Result<&'a [u8], G2pErr
         .ok_or(G2pError::InvalidModel("truncated payload"))?;
     *at = end;
     Ok(slice)
+}
+
+struct CompactBitReader<'a> {
+    data: &'a [u8],
+    bit: usize,
+}
+
+impl<'a> CompactBitReader<'a> {
+    fn new(data: &'a [u8]) -> Self {
+        Self { data, bit: 0 }
+    }
+
+    fn read(&mut self, count: usize) -> Result<u32, G2pError> {
+        let end = self
+            .bit
+            .checked_add(count)
+            .ok_or(G2pError::InvalidModel("bit offset overflow"))?;
+        if count > 32 || end > self.data.len() * 8 {
+            return Err(G2pError::InvalidModel("truncated LVP1 payload"));
+        }
+        let mut value = 0u32;
+        for _ in 0..count {
+            let byte = self.data[self.bit >> 3];
+            value = (value << 1) | ((byte >> (7 - (self.bit & 7))) & 1) as u32;
+            self.bit += 1;
+        }
+        Ok(value)
+    }
 }
 
 struct BitReader<'a> {
@@ -826,21 +1043,13 @@ impl<'a> ArithDecoder<'a> {
 mod tests {
     use super::*;
 
-    const MODEL: &str = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../models/zhima-g2p-10kb.zg2u"
-    );
+    const MODEL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../models/g2p.bin");
 
-    fn model() -> Option<G2pModel> {
+    fn model() -> G2pModel {
         if let Ok(path) = std::env::var("LVDOU_G2P_MODEL") {
-            return Some(G2pModel::from_file(path).expect("load LVDOU_G2P_MODEL"));
+            return G2pModel::from_file(path).expect("load LVDOU_G2P_MODEL");
         }
-        let path = std::path::Path::new(MODEL);
-        if path.exists() {
-            Some(G2pModel::from_file(path).expect("load local ZG2U model"))
-        } else {
-            None
-        }
+        G2pModel::from_file(MODEL).expect("load bundled G2P model")
     }
 
     #[test]
@@ -853,14 +1062,14 @@ mod tests {
 
     #[test]
     fn rejects_empty_input() {
-        let Some(model) = model() else { return };
+        let model = model();
         assert!(matches!(model.convert("   "), Err(G2pError::EmptyOutput)));
         assert!(model.convert("123").is_ok());
     }
 
     #[test]
     fn matches_reference_examples() {
-        let Some(model) = model() else { return };
+        let model = model();
         let cases = [
             (
                 "早上好，今天天气真不错。",
@@ -892,11 +1101,26 @@ mod tests {
 
     #[test]
     fn handles_fullwidth_and_number_edges() {
-        let Some(model) = model() else { return };
+        let model = model();
         assert_eq!(model.convert("１２３").unwrap(), "yi4 bai3 er4 shi2 san1");
         assert_eq!(model.convert("10").unwrap(), "shi2");
         assert_eq!(model.convert("11").unwrap(), "shi2 yi1");
         assert_eq!(model.convert("10000").unwrap(), "yi2 wan4");
         assert_eq!(model.convert("3.14").unwrap(), "san1 dian3 yi2 si4");
+    }
+
+    #[test]
+    fn covers_pr7_characters_and_only_sandhis_yi_hanzi() {
+        let model = model();
+        assert_eq!(model.convert("淼焱").unwrap(), "miao3 yan4");
+        assert_eq!(model.convert("衣架").unwrap(), "yi1 jia4");
+        assert_eq!(model.convert("一样").unwrap(), "yi2 yang4");
+    }
+
+    #[test]
+    fn still_loads_legacy_zg2u() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../models/g2p.zg2u");
+        let model = G2pModel::from_file(path).expect("load legacy ZG2U model");
+        assert_eq!(model.convert("早上好").unwrap(), "zao3 shang4 hao3");
     }
 }

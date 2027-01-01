@@ -32,7 +32,7 @@ for bin in lvdou-speech lvdou-speech-core lvdou-speech-server; do
 done
 
 cp README.md LICENSE "$out_dir/"
-cp models/lvdou-89kb.lvd models/g2p.zg2u "$out_dir/models/"
+cp models/lvdou-89kb.lvd models/g2p.bin "$out_dir/models/"
 cp docs/api.md "$out_dir/docs/"
 
 tar -C dist -czf "dist/$dir_name.tar.gz" "$dir_name"

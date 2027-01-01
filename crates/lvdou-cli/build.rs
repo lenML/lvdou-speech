@@ -4,7 +4,7 @@ use std::path::PathBuf;
 fn main() {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let model = manifest.join("../../models/lvdou-89kb.lvd");
-    let g2p = manifest.join("../../models/g2p.zg2u");
+    let g2p = manifest.join("../../models/g2p.bin");
     println!("cargo:rerun-if-changed={}", model.display());
     println!("cargo:rerun-if-changed={}", g2p.display());
     assert!(

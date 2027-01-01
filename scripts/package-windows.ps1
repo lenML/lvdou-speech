@@ -26,7 +26,7 @@ foreach ($bin in 'lvdou-speech.exe', 'lvdou-speech-core.exe', 'lvdou-speech-serv
 }
 
 Copy-Item -LiteralPath README.md, LICENSE -Destination $outDir
-Copy-Item -LiteralPath 'models/lvdou-89kb.lvd', 'models/g2p.zg2u' -Destination (Join-Path $outDir 'models')
+Copy-Item -LiteralPath 'models/lvdou-89kb.lvd', 'models/g2p.bin' -Destination (Join-Path $outDir 'models')
 Copy-Item -LiteralPath 'docs/api.md' -Destination (Join-Path $outDir 'docs')
 
 $archive = Join-Path 'dist' "$dirName.zip"

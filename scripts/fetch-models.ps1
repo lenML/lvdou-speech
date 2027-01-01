@@ -7,7 +7,7 @@ New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 
 $files = @(
     @{ Name = "lvdou-89kb.lvd"; Url = "https://raw.githubusercontent.com/di404/lvdou-tts/main/models/lvdou-89kb.lvd" },
-    @{ Name = "g2p.zg2u"; Url = "https://raw.githubusercontent.com/di404/lvdou-tts/main/web/models/g2p.zg2u" }
+    @{ Name = "g2p.bin"; Url = "https://raw.githubusercontent.com/lenML/lvdou-speech/main/models/g2p.bin" }
 )
 
 foreach ($file in $files) {

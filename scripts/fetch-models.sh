@@ -12,5 +12,5 @@ fetch() {
   echo "downloaded: $target"
 }
 fetch "lvdou-89kb.lvd" "https://raw.githubusercontent.com/di404/lvdou-tts/main/models/lvdou-89kb.lvd"
-fetch "g2p.zg2u" "https://raw.githubusercontent.com/di404/lvdou-tts/main/web/models/g2p.zg2u"
+fetch "g2p.bin" "https://raw.githubusercontent.com/lenML/lvdou-speech/main/models/g2p.bin"
 echo "models are in $DEST"
