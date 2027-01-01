@@ -120,7 +120,7 @@ jobs:
           test -s smoke/minimal.wav
 
       - name: Smoke test macOS packages
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.target == 'x86_64-apple-darwin'
         shell: bash
         run: |
           set -euo pipefail
@@ -132,6 +132,22 @@ jobs:
           "./smoke/$PACKAGE_NAME-minimal/lvdou-speech" --format wav --output smoke/minimal.wav "好的，收到"
           test -s smoke/full.wav
           test -s smoke/minimal.wav
+
+      - name: Verify cross-compiled macOS packages
+        if: runner.os == 'macOS' && matrix.target == 'aarch64-apple-darwin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p smoke
+          tar -C smoke -xzf "dist/$PACKAGE_NAME.tar.gz"
+          tar -C smoke -xzf "dist/$PACKAGE_NAME-minimal.tar.gz"
+          for archive in "$PACKAGE_NAME" "$PACKAGE_NAME-minimal"; do
+            for bin in lvdou-speech lvdou-speech-core lvdou-speech-server; do
+              test -x "smoke/$archive/$bin"
+              lipo -archs "smoke/$archive/$bin" | grep -qx arm64
+              codesign --verify --strict "smoke/$archive/$bin"
+            done
+          done
 
       - name: Smoke test Windows packages
         if: runner.os == 'Windows'
