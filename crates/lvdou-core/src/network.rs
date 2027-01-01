@@ -92,8 +92,11 @@ pub(crate) struct Planned {
     pub frames: usize,
 }
 
+#[derive(Clone)]
 pub(crate) struct Pitched {
     pub lf0: Vec<f32>,
+    pub timbre_lf0: Vec<f32>,
+    pub tract: Vec<f32>,
     pub positions: Vec<f32>,
     pub phoneme_indices: Vec<usize>,
 }
@@ -234,7 +237,9 @@ pub(crate) fn pitch(model: &Model, planned: &Planned) -> Result<Pitched> {
             dot(&model.p_out, &u[frame * config.dp..(frame + 1) * config.dp]) + model.p_b[0];
     }
     Ok(Pitched {
+        timbre_lf0: lf0.clone(),
         lf0,
+        tract: vec![1.0; frames],
         positions,
         phoneme_indices,
     })
@@ -247,7 +252,7 @@ pub(crate) fn render(model: &Model, planned: &Planned, pitched: &Pitched) -> Res
     let bands = config.kh + config.kn + config.kp;
     let mut positions = pitched.positions.clone();
     for frame in 0..frames {
-        positions[frame * 5 + 4] = pitched.lf0[frame] * 2.0;
+        positions[frame * 5 + 4] = pitched.timbre_lf0[frame] * 2.0;
     }
     let mut y = vec![0.0f32; frames * channels];
     for frame in 0..frames {

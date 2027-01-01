@@ -214,7 +214,7 @@ impl Model {
         let planned = network::plan(self, input, speed)?;
         let pitched = network::pitch(self, &planned)?;
         let envelope = network::render(self, &planned, &pitched)?;
-        let rendered = vocode::vocode(self, &pitched.lf0, &envelope, planned.frames, seed);
+        let rendered = vocode::vocode(self, &pitched.lf0, &envelope, planned.frames, seed, None);
         let mut samples = Vec::with_capacity(rendered.harmonic.len());
         for (harmonic, noise) in rendered.harmonic.iter().zip(&rendered.noise) {
             samples.push(harmonic + noise);

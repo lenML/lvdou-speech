@@ -44,6 +44,7 @@ pub(crate) fn vocode(
     envelope: &[f32],
     frames: usize,
     seed: u32,
+    tract: Option<&[f32]>,
 ) -> Vocoded {
     let kh = model.config.kh;
     let kn = model.config.kn;
@@ -132,6 +133,8 @@ pub(crate) fn vocode(
     let mut frame_values = vec![0.0f32; bands];
     let mut log_harmonic = vec![0.0f32; BIN_COUNT];
     let mut log_noise = vec![0.0f32; BIN_COUNT];
+    let mut warped_harmonic = vec![0.0f32; BIN_COUNT];
+    let mut warped_noise = vec![0.0f32; BIN_COUNT];
     let mut extra_phase = vec![0.0f32; BIN_COUNT];
     let mut real = vec![0.0f32; FFT_SIZE];
     let mut imaginary = vec![0.0f32; FFT_SIZE];
@@ -160,6 +163,22 @@ pub(crate) fn vocode(
             let noise_index = kh + noise_indices[bin];
             log_noise[bin] = frame_values[noise_index] * (1.0 - noise_weights[bin])
                 + frame_values[noise_index + 1] * noise_weights[bin];
+        }
+        if let Some(tract) = tract {
+            let factor = (tract[lower] * (1.0 - weight) + tract[upper] * weight).clamp(0.25, 4.0);
+            if (factor - 1.0).abs() > f32::EPSILON {
+                for bin in 0..BIN_COUNT {
+                    let position = (bin as f32 / factor).min(BIN_COUNT as f32 - 1.001);
+                    let index = position.floor() as usize;
+                    let fraction = position - index as f32;
+                    warped_harmonic[bin] =
+                        log_harmonic[index] * (1.0 - fraction) + log_harmonic[index + 1] * fraction;
+                    warped_noise[bin] =
+                        log_noise[index] * (1.0 - fraction) + log_noise[index + 1] * fraction;
+                }
+                log_harmonic.copy_from_slice(&warped_harmonic);
+                log_noise.copy_from_slice(&warped_noise);
+            }
         }
         extra_phase.copy_from_slice(&global_phase);
         let frame_offset = kh + kn;

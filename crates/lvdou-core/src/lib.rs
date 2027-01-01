@@ -10,6 +10,7 @@ pub mod g2p;
 mod g2p_pinyin_table;
 mod model;
 mod network;
+pub mod performance;
 mod rng;
 mod vocode;
 
@@ -17,6 +18,9 @@ pub use constants::{HOP, SAMPLE_RATE};
 pub use frontend::{parse_pinyin, Input, Token, VOCAB};
 pub use g2p::{G2pError, G2pModel};
 pub use model::{Audio, Model, DEFAULT_SEED};
+pub use performance::{
+    MusicalNote, PitchContour, RenderedSpeech, Syllable, SynthesisPlan, VoicePreset, VoiceStyle,
+};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
