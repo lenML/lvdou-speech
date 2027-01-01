@@ -24,7 +24,7 @@ struct Cli {
     /// 语速，范围 0.25 到 4.0
     #[arg(long, default_value_t = 1.0)]
     speed: f32,
-    /// 保存或输出到管道时的编码格式：wav、pcm、mp3、flac、opus 或 aac
+    /// 保存或输出到管道时的编码格式（见 --help 中当前构建支持的格式）
     #[arg(long, default_value = "wav")]
     format: String,
     /// 保存到文件；省略且未指定 --stdout 时直接播放

@@ -2,6 +2,13 @@
 resolver = "2"
 members = ["crates/lvdou-core", "crates/lvdou-audio", "crates/lvdou-cli", "crates/lvdou-server"]
 
+[workspace.dependencies]
+anyhow = "1"
+clap = { version = "4", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
+flacenc = { version = "0.5.1", default-features = false }
+chelys = { version = "0.0.4", default-features = false }
+
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
@@ -10,6 +17,8 @@ license = "MIT"
 repository = "https://github.com/lenML/lvdou-speech"
 
 [profile.release]
-lto = "thin"
+opt-level = "z"
+lto = true
 codegen-units = 1
+panic = "abort"
 strip = true

@@ -11,16 +11,23 @@ description = "OpenAI-compatible TTS API server for Lvdou"
 name = "lvdou-speech-server"
 path = "src/main.rs"
 
+[features]
+default = ["mp3", "aac", "flac", "opus"]
+mp3 = ["lvdou-audio/mp3"]
+aac = ["lvdou-audio/aac"]
+flac = ["lvdou-audio/flac"]
+opus = ["lvdou-audio/opus"]
+
 [dependencies]
 lvdou-core = { path = "../lvdou-core" }
-lvdou-audio = { path = "../lvdou-audio" }
-anyhow = "1"
-clap = { version = "4", features = ["derive"] }
-axum = "0.8"
+lvdou-audio = { path = "../lvdou-audio", default-features = false }
+anyhow.workspace = true
+clap.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "signal"] }
 tokio-stream = "0.1"
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std", "ansi"] }

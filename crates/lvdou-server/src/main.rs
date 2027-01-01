@@ -19,7 +19,7 @@ use lvdou_core::{Audio, G2pModel, Model, DEFAULT_SEED};
 use serde::Deserialize;
 use serde_json::json;
 use tokio_stream::wrappers::ReceiverStream;
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::filter::LevelFilter;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -124,8 +124,9 @@ fn validate(req: &SpeechRequest) -> Result<AudioFormat, ApiError> {
     }
     let format = AudioFormat::parse(&req.response_format).ok_or_else(|| {
         ApiError::bad_request(format!(
-            "Unsupported response_format '{}'. Supported formats: wav, pcm, mp3, flac, opus, aac",
-            req.response_format
+            "Unsupported response_format '{}'. Supported formats: {}",
+            req.response_format,
+            lvdou_audio::SUPPORTED_FORMATS.join(", ")
         ))
     })?;
     if req.stream && format != AudioFormat::Pcm {
@@ -248,11 +249,11 @@ async fn health(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .init();
+    let level = std::env::var("RUST_LOG")
+        .ok()
+        .and_then(|value| value.trim().parse::<LevelFilter>().ok())
+        .unwrap_or(LevelFilter::INFO);
+    tracing_subscriber::fmt().with_max_level(level).init();
     let cli = Cli::parse();
     let model = Model::from_file(&cli.model)
         .map_err(|error| anyhow::anyhow!("无法加载语音模型：{error}"))?;
@@ -321,10 +322,10 @@ mod tests {
     }
 
     #[test]
-    fn accepts_all_documented_formats() {
-        for format in ["wav", "pcm", "mp3", "flac", "opus", "aac"] {
+    fn accepts_all_enabled_formats() {
+        for format in lvdou_audio::SUPPORTED_FORMATS {
             let mut item = request("ni3 hao3");
-            item.response_format = format.to_string();
+            item.response_format = (*format).to_string();
             assert!(
                 validate(&item).is_ok(),
                 "format {format} should be accepted"

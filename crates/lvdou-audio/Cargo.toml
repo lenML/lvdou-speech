@@ -7,9 +7,16 @@ license.workspace = true
 repository.workspace = true
 description = "Audio encoding and text chunking helpers for Lvdou TTS"
 
+[features]
+default = ["mp3", "aac", "flac", "opus"]
+mp3 = ["dep:chelys", "chelys/mp3"]
+aac = ["dep:chelys", "chelys/aac"]
+flac = ["dep:flacenc"]
+opus = ["dep:opus-pure"]
+
 [dependencies]
 lvdou-core = { path = "../lvdou-core" }
-anyhow = "1"
-chelys = { version = "0.0.4", default-features = false, features = ["mp3", "aac"] }
-flacenc = "0.5.1"
-opus-pure = "0.2.7"
+anyhow.workspace = true
+chelys = { workspace = true, optional = true }
+flacenc = { workspace = true, optional = true }
+opus-pure = { version = "0.2.7", optional = true }

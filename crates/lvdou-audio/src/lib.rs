@@ -1,6 +1,8 @@
 //! Audio encoding and text segmentation helpers shared by the CLI and server.
 
-use anyhow::{anyhow, Context, Result};
+#[cfg(feature = "mp3")]
+use anyhow::Context;
+use anyhow::{anyhow, Result};
 use lvdou_core::{Audio, SAMPLE_RATE};
 
 /// Supported response formats.
@@ -8,20 +10,42 @@ use lvdou_core::{Audio, SAMPLE_RATE};
 pub enum AudioFormat {
     Wav,
     Pcm,
+    #[cfg(feature = "mp3")]
     Mp3,
+    #[cfg(feature = "flac")]
     Flac,
+    #[cfg(feature = "opus")]
     Opus,
+    #[cfg(feature = "aac")]
     Aac,
 }
+
+/// Names of the formats enabled in this build.
+pub const SUPPORTED_FORMATS: &[&str] = &[
+    "wav",
+    "pcm",
+    #[cfg(feature = "mp3")]
+    "mp3",
+    #[cfg(feature = "flac")]
+    "flac",
+    #[cfg(feature = "opus")]
+    "opus",
+    #[cfg(feature = "aac")]
+    "aac",
+];
 
 impl AudioFormat {
     pub fn parse(value: &str) -> Option<Self> {
         match value.trim().to_ascii_lowercase().as_str() {
             "wav" => Some(Self::Wav),
             "pcm" => Some(Self::Pcm),
+            #[cfg(feature = "mp3")]
             "mp3" => Some(Self::Mp3),
+            #[cfg(feature = "flac")]
             "flac" => Some(Self::Flac),
+            #[cfg(feature = "opus")]
             "opus" => Some(Self::Opus),
+            #[cfg(feature = "aac")]
             "aac" => Some(Self::Aac),
             _ => None,
         }
@@ -31,9 +55,13 @@ impl AudioFormat {
         match self {
             Self::Wav => "audio/wav",
             Self::Pcm => "audio/pcm",
+            #[cfg(feature = "mp3")]
             Self::Mp3 => "audio/mpeg",
+            #[cfg(feature = "flac")]
             Self::Flac => "audio/flac",
+            #[cfg(feature = "opus")]
             Self::Opus => "audio/ogg",
+            #[cfg(feature = "aac")]
             Self::Aac => "audio/aac",
         }
     }
@@ -42,9 +70,13 @@ impl AudioFormat {
         match self {
             Self::Wav => "wav",
             Self::Pcm => "pcm",
+            #[cfg(feature = "mp3")]
             Self::Mp3 => "mp3",
+            #[cfg(feature = "flac")]
             Self::Flac => "flac",
+            #[cfg(feature = "opus")]
             Self::Opus => "opus",
+            #[cfg(feature = "aac")]
             Self::Aac => "aac",
         }
     }
@@ -55,9 +87,13 @@ impl std::fmt::Display for AudioFormat {
         formatter.write_str(match self {
             Self::Wav => "wav",
             Self::Pcm => "pcm",
+            #[cfg(feature = "mp3")]
             Self::Mp3 => "mp3",
+            #[cfg(feature = "flac")]
             Self::Flac => "flac",
+            #[cfg(feature = "opus")]
             Self::Opus => "opus",
+            #[cfg(feature = "aac")]
             Self::Aac => "aac",
         })
     }
@@ -68,9 +104,13 @@ pub fn encode(samples: &[f32], format: AudioFormat) -> Result<Vec<u8>> {
     match format {
         AudioFormat::Wav => Ok(wav_bytes(samples)),
         AudioFormat::Pcm => Ok(pcm_s16le_bytes(samples)),
+        #[cfg(feature = "mp3")]
         AudioFormat::Mp3 => encode_mp3(samples),
+        #[cfg(feature = "flac")]
         AudioFormat::Flac => encode_flac(samples),
+        #[cfg(feature = "opus")]
         AudioFormat::Opus => encode_opus(samples),
+        #[cfg(feature = "aac")]
         AudioFormat::Aac => encode_aac(samples),
     }
 }
@@ -121,6 +161,7 @@ pub fn wav_bytes(samples: &[f32]) -> Vec<u8> {
     bytes
 }
 
+#[cfg(feature = "mp3")]
 fn encode_mp3(samples: &[f32]) -> Result<Vec<u8>> {
     use chelys::mp3::{ChannelMode, Config, Encoder, Rate};
 
@@ -141,6 +182,7 @@ fn encode_mp3(samples: &[f32]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+#[cfg(feature = "flac")]
 fn encode_flac(samples: &[f32]) -> Result<Vec<u8>> {
     use flacenc::bitsink::ByteSink;
     use flacenc::component::BitRepr;
@@ -165,6 +207,7 @@ fn encode_flac(samples: &[f32]) -> Result<Vec<u8>> {
     Ok(sink.into_inner())
 }
 
+#[cfg(feature = "opus")]
 fn encode_opus(samples: &[f32]) -> Result<Vec<u8>> {
     use opus_pure::{Application, OpusEncoder};
 
@@ -176,6 +219,7 @@ fn encode_opus(samples: &[f32]) -> Result<Vec<u8>> {
         .map_err(|error| anyhow!("Opus encode error: {error}"))
 }
 
+#[cfg(feature = "aac")]
 fn encode_aac(samples: &[f32]) -> Result<Vec<u8>> {
     use chelys::aac::{Config, Encoder, Rate};
 
@@ -271,18 +315,59 @@ mod tests {
     }
 
     #[test]
-    fn every_format_has_expected_magic() {
+    fn base_formats_have_expected_magic() {
         let samples = vec![0.0f32; 2_000];
         assert_eq!(&encode(&samples, AudioFormat::Wav).unwrap()[..4], b"RIFF");
         assert_eq!(encode(&samples, AudioFormat::Pcm).unwrap().len(), 4_000);
-        let mp3 = encode(&samples, AudioFormat::Mp3).unwrap();
+    }
+
+    #[cfg(feature = "mp3")]
+    #[test]
+    fn mp3_has_expected_magic() {
+        let mp3 = encode(&vec![0.0f32; 2_000], AudioFormat::Mp3).unwrap();
         assert!(mp3.len() > 100);
         assert!(mp3.starts_with(b"ID3") || mp3[0] == 0xFF);
-        assert_eq!(&encode(&samples, AudioFormat::Flac).unwrap()[..4], b"fLaC");
-        assert_eq!(&encode(&samples, AudioFormat::Opus).unwrap()[..4], b"OggS");
-        let aac = encode(&samples, AudioFormat::Aac).unwrap();
+    }
+
+    #[cfg(feature = "flac")]
+    #[test]
+    fn flac_has_expected_magic() {
+        assert_eq!(
+            &encode(&vec![0.0f32; 2_000], AudioFormat::Flac).unwrap()[..4],
+            b"fLaC"
+        );
+    }
+
+    #[cfg(feature = "opus")]
+    #[test]
+    fn opus_has_expected_magic() {
+        assert_eq!(
+            &encode(&vec![0.0f32; 2_000], AudioFormat::Opus).unwrap()[..4],
+            b"OggS"
+        );
+    }
+
+    #[cfg(feature = "aac")]
+    #[test]
+    fn aac_has_expected_magic() {
+        let aac = encode(&vec![0.0f32; 2_000], AudioFormat::Aac).unwrap();
         assert!(aac.len() > 100);
         assert_eq!(aac[0], 0xFF);
         assert_eq!(aac[1] & 0xF0, 0xF0);
+    }
+
+    #[test]
+    fn parse_only_accepts_enabled_formats() {
+        for name in SUPPORTED_FORMATS {
+            assert!(AudioFormat::parse(name).is_some(), "{name} should parse");
+        }
+        for name in ["mp3", "flac", "opus", "aac"] {
+            if !SUPPORTED_FORMATS.contains(&name) {
+                assert!(
+                    AudioFormat::parse(name).is_none(),
+                    "{name} should be disabled"
+                );
+            }
+        }
     }
 }
