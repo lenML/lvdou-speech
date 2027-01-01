@@ -6,23 +6,25 @@
 
 | 目标 | Runner | 产物 | 说明 |
 |---|---|---|---|
-| `x86_64-unknown-linux-gnu` | `ubuntu-22.04` | `lvdou-speech-x86_64-linux.tar.gz` | glibc 2.34 基线 |
-| `aarch64-unknown-linux-gnu` | `ubuntu-22.04-arm` | `lvdou-speech-aarch64-linux.tar.gz` | glibc 2.34 基线 |
-| `x86_64-apple-darwin` | `macos-15-intel` | `lvdou-speech-x86_64-macos.tar.gz` | 部署目标 11.0 |
-| `aarch64-apple-darwin` | `macos-15` | `lvdou-speech-aarch64-macos.tar.gz` | 部署目标 11.0 |
-| `x86_64-pc-windows-msvc` | `windows-latest` | `lvdou-speech-x86_64-windows.zip` | 无额外运行时依赖 |
+| `x86_64-unknown-linux-gnu` | `ubuntu-22.04` | `lvdou-speech-<tag>-x86_64-linux.tar.gz` | glibc 2.34 基线 |
+| `aarch64-unknown-linux-gnu` | `ubuntu-22.04-arm` | `lvdou-speech-<tag>-aarch64-linux.tar.gz` | glibc 2.34 基线 |
+| `x86_64-apple-darwin` | `macos-15-intel` | `lvdou-speech-<tag>-x86_64-macos.tar.gz` | 部署目标 11.0 |
+| `aarch64-apple-darwin` | `macos-15` | `lvdou-speech-<tag>-aarch64-macos.tar.gz` | 部署目标 11.0 |
+| `x86_64-pc-windows-msvc` | `windows-latest` | `lvdou-speech-<tag>-x86_64-windows.zip` | 无额外运行时依赖 |
+
+压缩包文件名、压缩包内顶层目录以及 `minimal` 包后缀都带发布版本号（如 `v0.2.0`），避免不同版本的下载文件混淆。
 
 `full` 包包含全部六种音频格式与默认播放；`minimal` 包只保留 WAV/PCM，关闭 `playback`，因此不链接 ALSA，也不包含 `rodio`/`cpal`。
 
 ## 包内容
 
 ```
-lvdou-speech-<target>/
+lvdou-speech-<tag>-<platform>/
   lvdou-speech           # 内嵌模型，默认播放
   lvdou-speech-core      # 外部模型
   lvdou-speech-server    # OpenAI 兼容 API 服务
   models/lvdou-89kb.lvd
-  models/g2p.zg2u
+  models/g2p.bin
   docs/api.md
   README.md
   LICENSE
@@ -54,4 +56,5 @@ Windows 包为 `.zip`，可执行文件带 `.exe` 后缀。`lvdou-speech` 自带
 ## 校验
 
 - 每个平台的构建任务生成 `SHA256SUMS.txt`，发布任务合并为一个校验文件随 Release 发布。
-- 本地验证结果（Ubuntu 22.04 容器）：`full` 三个二进制约 2.2 / 2.1 / 2.5 MB，`minimal` 约 0.9 / 0.8 / 1.2 MB；`full` 的 `ldd` 显示 `libasound.so.2`，`minimal` 不链接 ALSA。
+- 发布完成后，`release` 任务会调用 `scripts/update-readme-release.sh`，把 README 中的各平台下载链接更新到当前版本。
+- Windows x64 的 v0.2.0 本地实测：`full` 三个二进制约 1.87 / 1.77 / 2.03 MB，`minimal` 约 0.54 / 0.44 / 0.88 MB；对应 zip 约 2.93 / 1.16 MB。`minimal` 同时关闭 `playback`，Linux 构建不链接 ALSA。

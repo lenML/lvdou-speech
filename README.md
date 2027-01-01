@@ -2,12 +2,13 @@
 
 🦀 用 Rust 写的 [绿豆 TTS](https://github.com/di404/lvdou-tts) 本地执行器：一个把模型编进程序里的命令行工具，一个可自行接模型的命令行工具，还有一个兼容 OpenAI 接口的本地 API 服务。
 
-[CLI 程序](#cli-program) · [核心版 CLI](#核心版-cli) · [API Server](#api-server) · [模型出处](#模型出处) · [构建](#构建) · [发布包](#发布包) · [开发与测试](#开发与测试) · [项目结构](#项目结构)
+[CLI 程序](#cli-program) · [变声/唱歌/说唱](#变声) · [核心版 CLI](#核心版-cli) · [API Server](#api-server) · [拼音表](docs/g2p.md) · [模型出处](#模型出处) · [构建](#构建) · [发布包](#发布包) · [开发与测试](#开发与测试) · [项目结构](#项目结构)
 
 **下载：**
 [📦 下载最新版本](https://github.com/lenML/lvdou-speech/releases/latest) · [全部 Release](https://github.com/lenML/lvdou-speech/releases)
 
-[Windows x64](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-x86_64-windows.zip) · [Linux x64](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-x86_64-linux.tar.gz) · [Linux arm64](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-aarch64-linux.tar.gz) · [macOS Intel](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-x86_64-macos.tar.gz) · [macOS Apple Silicon](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-aarch64-macos.tar.gz)
+[Windows x64](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-windows.zip) · [Linux x64](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-linux.tar.gz) · [Linux arm64](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-aarch64-linux.tar.gz) · [macOS Intel](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-macos.tar.gz) · [macOS Apple Silicon](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-aarch64-macos.tar.gz)
+
 
 ## CLI 程序
 
@@ -40,7 +41,48 @@
 | `--format` | `wav`  | 保存文件或写标准输出时的编码格式，直接播放时不使用           |
 | `--speed`  | `1.0`  | 语速，范围 0.25–4.0                                          |
 
-直接播放使用系统默认音频输出设备，不经过编码。无法打开设备时会给出提示，可改用 `--output` 或 `--stdout`。
+直接播放使用系统默认音频输出设备，不经过编码。无法打开设备时会给出提示，可改用 `--output` 或 `--stdout`。播放模式会在音频末尾额外排空 500 ms，避免系统或蓝牙缓冲尚未播完就关闭设备；保存文件不会加入这段静音。
+
+### 变声
+
+`--voice` 提供八种声音：`lvdou`（原声）、`robot`（机器人）、`child`（小朋友）、`uncle`（大叔）、`elf`（小精灵）、`drama`（戏精）、`cold`（冻僵）、`crowd`（一群人）。
+
+```powershell
+.\lvdou-speech.exe --voice child "你好呀"
+.\lvdou-speech.exe --voice cold --pitch 3 --shake 2 "外面下雪了"
+```
+
+预设可以用下面的参数继续微调：
+
+| 参数 | 作用 | 范围 |
+| --- | --- | --- |
+| `--pitch` | 整体升降调，单位半音 | -48–48 |
+| `--range` | 语调起伏倍数，0 为平调 | 0–4 |
+| `--tract` | 声道长度倍数，越大越稚嫩，越小越低沉 | 0.25–4 |
+| `--cord` | 声带谐波增益 | 0–4 |
+| `--air` | 气流噪声增益 | 0–4 |
+| `--shake` | 颤抖幅度，单位半音 | 0–24 |
+| `--crowd` | 同时发声的人数 | 1–32 |
+
+### 唱歌
+
+用 `--sing` 给每个音节配一个音。音名和拍数写成 `音名:拍数`，省略拍数时按一拍计算；音名支持 `C4`、`F#4`、`Bb3`，也可以直接写 MIDI 编号。
+
+```powershell
+.\lvdou-speech.exe --sing "C4:1 E4:1 G4:2 C5:1" --bpm 104 "好的收到"
+```
+
+音符数要和文本的音节数一致。`--bpm` 默认是 104，范围 20–400。可以叠加 `--voice robot` 等预设。
+
+### 说唱
+
+`--rap` 会按 BPM 把每行歌词排进小节，输入中的换行表示新的一行：
+
+```powershell
+.\lvdou-speech.exe --rap --bpm 96 "好的收到"
+```
+
+说唱默认 96 BPM，仍保留说话的音高，并可用 `--voice` 和细调参数改变音色。当前唱歌和说唱只生成人声，不生成伴奏；`crowd` 人群预设只用于普通说话。唱歌和说唱用 `--bpm` 控制速度，不能再传 `--speed`。实现细节见 [docs/modes.md](docs/modes.md)。
 
 ## 核心版 CLI
 
@@ -51,7 +93,7 @@
 ```powershell
 .\lvdou-speech-core.exe `
   --model .\models\lvdou-89kb.lvd `
-  --g2p .\models\g2p.zg2u `
+  --g2p .\models\g2p.bin `
   "你好，我是绿豆。"
 ```
 
@@ -60,7 +102,7 @@
 ```powershell
 .\lvdou-speech-core.exe `
   --model .\models\lvdou-89kb.lvd `
-  --g2p .\models\g2p.zg2u `
+  --g2p .\models\g2p.bin `
   --format wav --output .temp\hello.wav `
   "你好，我是绿豆。"
 ```
@@ -79,7 +121,7 @@
 ```powershell
 .\lvdou-speech-server.exe `
   --model .\models\lvdou-89kb.lvd `
-  --g2p .\models\g2p.zg2u `
+  --g2p .\models\g2p.bin `
   --host 127.0.0.1 --port 8080
 ```
 
@@ -142,13 +184,13 @@ cargo build --release --no-default-features --features mp3,aac,flac,opus
 
 | 平台                | 目标                        | 完整版下载                                                                                                                                          | 精简版下载                                                                                                                                                          |
 | ------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Linux x86_64        | `x86_64-unknown-linux-gnu`  | [lvdou-speech-v0.1.0-x86_64-linux.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-x86_64-linux.tar.gz)   | [lvdou-speech-v0.1.0-x86_64-linux-minimal.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-x86_64-linux-minimal.tar.gz)   |
-| Linux aarch64       | `aarch64-unknown-linux-gnu` | [lvdou-speech-v0.1.0-aarch64-linux.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-aarch64-linux.tar.gz) | [lvdou-speech-v0.1.0-aarch64-linux-minimal.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-aarch64-linux-minimal.tar.gz) |
-| macOS Intel         | `x86_64-apple-darwin`       | [lvdou-speech-v0.1.0-x86_64-macos.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-x86_64-macos.tar.gz)   | [lvdou-speech-v0.1.0-x86_64-macos-minimal.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-x86_64-macos-minimal.tar.gz)   |
-| macOS Apple Silicon | `aarch64-apple-darwin`      | [lvdou-speech-v0.1.0-aarch64-macos.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-aarch64-macos.tar.gz) | [lvdou-speech-v0.1.0-aarch64-macos-minimal.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-aarch64-macos-minimal.tar.gz) |
-| Windows x86_64      | `x86_64-pc-windows-msvc`    | [lvdou-speech-v0.1.0-x86_64-windows.zip](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-x86_64-windows.zip)     | [lvdou-speech-v0.1.0-x86_64-windows-minimal.zip](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/lvdou-speech-v0.1.0-x86_64-windows-minimal.zip)     |
+| Linux x86_64        | `x86_64-unknown-linux-gnu`  | [lvdou-speech-v0.2.0-x86_64-linux.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-linux.tar.gz)   | [lvdou-speech-v0.2.0-x86_64-linux-minimal.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-linux-minimal.tar.gz)   |
+| Linux aarch64       | `aarch64-unknown-linux-gnu` | [lvdou-speech-v0.2.0-aarch64-linux.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-aarch64-linux.tar.gz) | [lvdou-speech-v0.2.0-aarch64-linux-minimal.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-aarch64-linux-minimal.tar.gz) |
+| macOS Intel         | `x86_64-apple-darwin`       | [lvdou-speech-v0.2.0-x86_64-macos.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-macos.tar.gz)   | [lvdou-speech-v0.2.0-x86_64-macos-minimal.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-macos-minimal.tar.gz)   |
+| macOS Apple Silicon | `aarch64-apple-darwin`      | [lvdou-speech-v0.2.0-aarch64-macos.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-aarch64-macos.tar.gz) | [lvdou-speech-v0.2.0-aarch64-macos-minimal.tar.gz](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-aarch64-macos-minimal.tar.gz) |
+| Windows x86_64      | `x86_64-pc-windows-msvc`    | [lvdou-speech-v0.2.0-x86_64-windows.zip](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-windows.zip)     | [lvdou-speech-v0.2.0-x86_64-windows-minimal.zip](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-windows-minimal.zip)     |
 
-校验和：[SHA256SUMS.txt](https://github.com/lenML/lvdou-speech/releases/download/v0.1.0/SHA256SUMS.txt)
+校验和：[SHA256SUMS.txt](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/SHA256SUMS.txt)
 
 每个包内包含三个可执行文件、`models/`（供 `lvdou-speech-core` 与 `lvdou-speech-server` 使用）、`docs/api.md`、`README.md` 和 `LICENSE`。
 
@@ -164,13 +206,13 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --release
 ```
 
-`lvdou-core` 的对拍测试读取 `models/lvdou-89kb.lvd`，G2P 测试读取 `models/g2p.zg2u`。仓库已经包含这两个文件，测试不需要额外下载。
+`lvdou-core` 的对拍测试读取 `models/lvdou-89kb.lvd`，G2P 测试读取 `models/g2p.bin`，并保留旧 `g2p.zg2u` 的兼容测试。仓库已经包含这些文件，测试不需要额外下载。
 
 ## 项目结构
 
 ```
 crates/
-  lvdou-core/    LVD2 推理、ZG2U G2P、拼音前端、FFT 与 DSP 声码器
+  lvdou-core/    LVD2 推理、G2P、阶段化变声/唱歌/说唱、拼音前端与 DSP 声码器
   lvdou-audio/   音频编码、文本分句与拼接
   lvdou-cli/     lvdou-speech 与 lvdou-speech-core
   lvdou-server/  lvdou-speech-server（Axum）
@@ -181,8 +223,7 @@ crates/
 ## 模型出处
 
 - 语音模型：[di404/lvdou-tts](https://github.com/di404/lvdou-tts)，仓库内文件为 `models/lvdou-89kb.lvd`。
-- 汉字转拼音模型：[di404/zhima-tts](https://github.com/di404/zhima-tts)，仓库内文件为 `models/g2p.zg2u`。
--
+- 汉字拼音表：[lvdou-tts PR #7](https://github.com/di404/lvdou-tts/pull/7)，由 pypinyin 词典生成，仓库内文件为 `models/g2p.bin`；`scripts/build_g2p.py` 可以重新生成。
 
 ## 参考项目
 
