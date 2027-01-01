@@ -2,7 +2,7 @@
 
 🦀 用 Rust 写的绿豆 TTS 本地执行器：一个把模型编进程序里的命令行工具，一个可自行接模型的命令行工具，还有一个兼容 OpenAI 接口的本地 API 服务。
 
-[CLI 程序](#cli-program) · [核心版 CLI](#核心版-cli) · [API Server](#api-server) · [模型出处](#模型出处) · [构建](#构建) · [开发与测试](#开发与测试) · [项目结构](#项目结构)
+[CLI 程序](#cli-program) · [核心版 CLI](#核心版-cli) · [API Server](#api-server) · [模型出处](#模型出处) · [构建](#构建) · [发布包](#发布包) · [开发与测试](#开发与测试) · [项目结构](#项目结构)
 
 ## CLI 程序
 
@@ -126,6 +126,34 @@ cargo build --release --no-default-features --features mp3
 - `target/release/lvdou-speech`（Windows：`lvdou-speech.exe`）
 - `target/release/lvdou-speech-core`（Windows：`lvdou-speech-core.exe`）
 - `target/release/lvdou-speech-server`（Windows：`lvdou-speech-server.exe`）
+
+### 播放特性
+
+默认构建包含 `playback` 特性，CLI 通过系统默认音频设备直接播放。Linux 上该特性会链接 ALSA，需要安装 `libasound2`；没有 ALSA 的服务器环境可以关闭它，只用保存文件或管道输出：
+
+```bash
+cargo build --release --no-default-features --features mp3,aac,flac,opus
+```
+
+关闭 `playback` 后不依赖 ALSA，不指定 `--output` 或 `--stdout` 时会提示改用文件或标准输出。
+
+## 发布包
+
+推送 `v*` 标签或手动触发 `Release` 工作流，会为以下平台生成 `full`（全部六种格式）和 `minimal`（仅 WAV/PCM）两套压缩包，并附带 `SHA256SUMS.txt`：
+
+| 平台 | 目标 | 产物 |
+|---|---|---|
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | `lvdou-speech-x86_64-linux.tar.gz` |
+| Linux aarch64 | `aarch64-unknown-linux-gnu` | `lvdou-speech-aarch64-linux.tar.gz` |
+| macOS Intel | `x86_64-apple-darwin` | `lvdou-speech-x86_64-macos.tar.gz` |
+| macOS Apple Silicon | `aarch64-apple-darwin` | `lvdou-speech-aarch64-macos.tar.gz` |
+| Windows x86_64 | `x86_64-pc-windows-msvc` | `lvdou-speech-x86_64-windows.zip` |
+
+每个包内包含三个可执行文件、`models/`（供 `lvdou-speech-core` 与 `lvdou-speech-server` 使用）、`docs/api.md`、`README.md` 和 `LICENSE`。
+
+- Linux 包在 Ubuntu 22.04 上构建，要求 glibc ≥ 2.34。`full` 包需要系统安装 `libasound2`；`minimal` 包不链接 ALSA。
+- macOS 包部署目标为 11.0，使用 ad-hoc 签名；从网络下载后如被 Gatekeeper 拦截，可执行 `xattr -dr com.apple.quarantine <目录>`。
+- 构建与打包细节见 [docs/packaging.md](docs/packaging.md)。
 
 ## 开发与测试
 

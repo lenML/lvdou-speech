@@ -11,7 +11,7 @@
   - `frontend.rs`：带声调拼音解析与 LVD 音素表。
   - `g2p.rs`：ZG2U 压缩读音表、上下文多音字、数字/英文/变调规则。
 - `lvdou-audio`：音频编码（纯 Rust 依赖）、句子切分、静音拼接。
-- `lvdou-cli`：两个命令行入口，`lvdou-speech` 内嵌模型，`lvdou-speech-core` 读取外部模型。两者默认通过 `rodio` 直接播放合成后的 `f32` 样本，不经过音频编码；`--output` 保存文件，`--stdout` 输出编码后的音频到管道。
+- `lvdou-cli`：两个命令行入口，`lvdou-speech` 内嵌模型，`lvdou-speech-core` 读取外部模型。默认启用 `playback` 特性，通过 `rodio` 直接播放合成后的 `f32` 样本，不经过音频编码；`--output` 保存文件，`--stdout` 输出编码后的音频到管道。关闭 `playback` 后不依赖 `rodio`/`cpal`，Linux 上也不再链接 ALSA。
 - `lvdou-server`：`lvdou-speech-server`（Axum + Tokio），读取外部模型。
 
 ## 推理流水线
