@@ -109,6 +109,18 @@ sudo apt-get install -y libasound2-dev pkg-config
 cargo build --release
 ```
 
+默认构建包含全部六种格式。只保留 WAV 和 PCM 可以大幅缩小可执行文件（Windows 上 `lvdou-speech.exe` 约 0.6 MB）：
+
+```powershell
+cargo build --release --no-default-features
+```
+
+精简构建下 `--format` 只接受 `wav` 和 `pcm`，传入其他格式会返回错误。需要其他格式时按需启用对应特性，例如只加 MP3：
+
+```powershell
+cargo build --release --no-default-features --features mp3
+```
+
 生成的文件：
 
 - `target/release/lvdou-speech`（Windows：`lvdou-speech.exe`）
