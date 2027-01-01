@@ -30,5 +30,5 @@ Copy-Item -LiteralPath 'models/lvdou-89kb.lvd', 'models/g2p.zg2u' -Destination (
 Copy-Item -LiteralPath 'docs/api.md' -Destination (Join-Path $outDir 'docs')
 
 $archive = Join-Path 'dist' "$dirName.zip"
-Compress-Archive -Path "$outDir/*" -DestinationPath $archive -Force
+Compress-Archive -Path $outDir -DestinationPath $archive -Force
 Write-Host "packaged: $archive"
