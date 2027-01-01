@@ -2,13 +2,23 @@
 
 🦀 用 Rust 写的 [绿豆 TTS](https://github.com/di404/lvdou-tts) 本地执行器：一个把模型编进程序里的命令行工具，一个可自行接模型的命令行工具，还有一个兼容 OpenAI 接口的本地 API 服务。
 
-[CLI 程序](#cli-program) · [变声/唱歌/说唱](#变声) · [核心版 CLI](#核心版-cli) · [API Server](#api-server) · [拼音表](docs/g2p.md) · [模型出处](#模型出处) · [构建](#构建) · [发布包](#发布包) · [开发与测试](#开发与测试) · [项目结构](#项目结构)
+[Agent Skill](#agent-skill) · [CLI 程序](#cli-program) · [变声/唱歌/说唱](#变声) · [核心版 CLI](#核心版-cli) · [API Server](#api-server) · [拼音表](docs/g2p.md) · [模型出处](#模型出处) · [构建](#构建) · [发布包](#发布包) · [开发与测试](#开发与测试) · [项目结构](#项目结构)
 
 **下载：**
 [📦 下载最新版本](https://github.com/lenML/lvdou-speech/releases/latest) · [全部 Release](https://github.com/lenML/lvdou-speech/releases)
 
 [Windows x64](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-windows.zip) · [Linux x64](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-linux.tar.gz) · [Linux arm64](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-aarch64-linux.tar.gz) · [macOS Intel](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-x86_64-macos.tar.gz) · [macOS Apple Silicon](https://github.com/lenML/lvdou-speech/releases/download/v0.2.0/lvdou-speech-v0.2.0-aarch64-macos.tar.gz)
 
+## Agent Skill
+
+复制下面的指令发给 agent：
+
+```txt
+请先阅读并遵循这个 Agent Skill：
+https://raw.githubusercontent.com/lenML/lvdou-speech/main/.agents/skills/lvdou-speech/SKILL.md
+
+然后使用 lvdou-speech CLI 完成我的请求：<在这里写要合成的内容、音色，或唱歌/说唱要求>
+```
 
 ## CLI 程序
 
