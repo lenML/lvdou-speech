@@ -31,7 +31,7 @@ struct Cli {
     /// 语音模型 .lvd 文件
     #[arg(long, value_name = "FILE")]
     model: PathBuf,
-    /// 汉字转拼音模型 .zg2u 文件；省略时仅支持带声调拼音输入
+    /// 汉字拼音表 .bin 或 .zg2u 文件；省略时仅支持带声调拼音输入
     #[arg(long, value_name = "FILE")]
     g2p: Option<PathBuf>,
     /// 监听地址

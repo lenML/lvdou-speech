@@ -216,7 +216,7 @@ impl G2pModel {
             let count = rules_bits.read(12)? as usize;
             for _ in 0..count {
                 let neighbor = rules_bits.read(16)?;
-                if neighbor >> 1 >= CJK_HI - CJK_LO + 1 {
+                if neighbor >> 1 > CJK_HI - CJK_LO {
                     return Err(G2pError::InvalidModel("invalid LVP1 neighbor"));
                 }
                 let value = rules_bits.read(value_bits)? as usize;
