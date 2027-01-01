@@ -25,21 +25,25 @@ jobs:
       matrix:
         include:
           - target: x86_64-unknown-linux-gnu
-            os: ubuntu-latest
+            os: ubuntu-22.04
             name: lvdou-speech-x86_64-linux
           - target: aarch64-unknown-linux-gnu
-            os: ubuntu-24.04-arm
+            os: ubuntu-22.04-arm
             name: lvdou-speech-aarch64-linux
           - target: x86_64-apple-darwin
             os: macos-15-intel
             name: lvdou-speech-x86_64-macos
+            deployment_target: '11.0'
           - target: aarch64-apple-darwin
             os: macos-15
             name: lvdou-speech-aarch64-macos
+            deployment_target: '11.0'
           - target: x86_64-pc-windows-msvc
             os: windows-latest
             name: lvdou-speech-x86_64-windows
     runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}
     steps:
       - uses: actions/checkout@v4
 
@@ -52,43 +56,121 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
 
-      - name: Build release binaries
+      - name: Build full release
         run: cargo build --workspace --release --target ${{ matrix.target }}
 
-      - name: Package (Unix)
-        if: runner.os != 'Windows'
+      - name: Sign macOS binaries (full)
+        if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "dist/${{ matrix.name }}"
-          cp "target/${{ matrix.target }}/release/lvdou-speech" "dist/${{ matrix.name }}/"
-          cp "target/${{ matrix.target }}/release/lvdou-speech-core" "dist/${{ matrix.name }}/"
-          cp "target/${{ matrix.target }}/release/lvdou-speech-server" "dist/${{ matrix.name }}/"
-          cp README.md LICENSE "dist/${{ matrix.name }}/"
-          chmod +x "dist/${{ matrix.name }}/lvdou-speech" "dist/${{ matrix.name }}/lvdou-speech-core" "dist/${{ matrix.name }}/lvdou-speech-server"
-          tar -C dist -czf "dist/${{ matrix.name }}.tar.gz" "${{ matrix.name }}"
+          for bin in lvdou-speech lvdou-speech-core lvdou-speech-server; do
+            codesign --force --sign - "target/${{ matrix.target }}/release/$bin"
+          done
 
-      - name: Package (Windows)
+      - name: Package full (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash scripts/package-unix.sh "${{ matrix.target }}" "${{ matrix.name }}" full
+
+      - name: Package full (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package-windows.ps1 -Target "${{ matrix.target }}" -Name "${{ matrix.name }}" -Variant full
+
+      - name: Build minimal release
+        run: cargo build --workspace --release --no-default-features --target ${{ matrix.target }}
+
+      - name: Sign macOS binaries (minimal)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for bin in lvdou-speech lvdou-speech-core lvdou-speech-server; do
+            codesign --force --sign - "target/${{ matrix.target }}/release/$bin"
+          done
+
+      - name: Package minimal (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash scripts/package-unix.sh "${{ matrix.target }}" "${{ matrix.name }}" minimal
+
+      - name: Package minimal (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package-windows.ps1 -Target "${{ matrix.target }}" -Name "${{ matrix.name }}" -Variant minimal
+
+      - name: Smoke test Linux packages
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p smoke
+          tar -C smoke -xzf "dist/${{ matrix.name }}.tar.gz"
+          tar -C smoke -xzf "dist/${{ matrix.name }}-minimal.tar.gz"
+          "./smoke/${{ matrix.name }}/lvdou-speech" --help > /dev/null
+          "./smoke/${{ matrix.name }}/lvdou-speech" --format wav --output smoke/full.wav "好的，收到"
+          "./smoke/${{ matrix.name }}-minimal/lvdou-speech" --format wav --output smoke/minimal.wav "好的，收到"
+          "./smoke/${{ matrix.name }}-minimal/lvdou-speech-core" --help > /dev/null
+          "./smoke/${{ matrix.name }}/lvdou-speech-server" --help > /dev/null
+          test -s smoke/full.wav
+          test -s smoke/minimal.wav
+
+      - name: Smoke test macOS packages
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p smoke
+          tar -C smoke -xzf "dist/${{ matrix.name }}.tar.gz"
+          tar -C smoke -xzf "dist/${{ matrix.name }}-minimal.tar.gz"
+          "./smoke/${{ matrix.name }}/lvdou-speech" --help > /dev/null
+          "./smoke/${{ matrix.name }}/lvdou-speech" --format wav --output smoke/full.wav "好的，收到"
+          "./smoke/${{ matrix.name }}-minimal/lvdou-speech" --format wav --output smoke/minimal.wav "好的，收到"
+          test -s smoke/full.wav
+          test -s smoke/minimal.wav
+
+      - name: Smoke test Windows packages
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $dir = "dist/${{ matrix.name }}"
-          New-Item -ItemType Directory -Force -Path $dir | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/lvdou-speech.exe" "$dir/"
-          Copy-Item "target/${{ matrix.target }}/release/lvdou-speech-core.exe" "$dir/"
-          Copy-Item "target/${{ matrix.target }}/release/lvdou-speech-server.exe" "$dir/"
-          Copy-Item README.md, LICENSE "$dir/"
-          Compress-Archive -Path "$dir/*" -DestinationPath "dist/${{ matrix.name }}.zip" -Force
+          New-Item -ItemType Directory -Force -Path smoke | Out-Null
+          Expand-Archive -Path "dist/${{ matrix.name }}.zip" -DestinationPath smoke -Force
+          Expand-Archive -Path "dist/${{ matrix.name }}-minimal.zip" -DestinationPath smoke -Force
+          & "./smoke/${{ matrix.name }}/lvdou-speech.exe" --help | Out-Null
+          & "./smoke/${{ matrix.name }}/lvdou-speech.exe" --format wav --output smoke/full.wav "好的，收到"
+          & "./smoke/${{ matrix.name }}-minimal/lvdou-speech.exe" --format wav --output smoke/minimal.wav "好的，收到"
+          if (-not (Test-Path smoke/full.wav)) { throw 'full.wav missing' }
+          if (-not (Test-Path smoke/minimal.wav)) { throw 'minimal.wav missing' }
+
+      - name: Generate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          shopt -s nullglob
+          files=( ./*.tar.gz ./*.zip )
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no archives found" >&2
+            exit 1
+          fi
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "${files[@]}" > SHA256SUMS.txt
+          else
+            shasum -a 256 "${files[@]}" > SHA256SUMS.txt
+          fi
+          cat SHA256SUMS.txt
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
           path: |
-            dist/${{ matrix.name }}.tar.gz
-            dist/${{ matrix.name }}.zip
-          if-no-files-found: ignore
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
 
   release:
     needs: build
@@ -101,6 +183,13 @@ jobs:
         with:
           path: artifacts
 
+      - name: Merge checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          find artifacts -name SHA256SUMS.txt -exec cat {} + | sed 's#  \./#  #' | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -109,3 +198,4 @@ jobs:
           files: |
             artifacts/**/*.tar.gz
             artifacts/**/*.zip
+            SHA256SUMS.txt
