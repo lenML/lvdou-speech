@@ -8,6 +8,8 @@
 
 ## CLI 程序
 
+**下载（完整版）：** [Windows x64](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-x86_64-windows.zip) · [Linux x64](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-x86_64-linux.tar.gz) · [Linux arm64](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-aarch64-linux.tar.gz) · [macOS Intel](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-x86_64-macos.tar.gz) · [macOS Apple Silicon](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-aarch64-macos.tar.gz)
+
 `lvdou-speech` 把语音模型和 G2P 模型一起编进可执行文件。Windows 下就是 `lvdou-speech.exe`，不用传 `--model` 或 `--g2p`，也不能切换模型。
 
 默认直接播放，最简只需一句：
@@ -41,6 +43,8 @@
 
 ## 核心版 CLI
 
+**下载（完整版）：** [Windows x64](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-x86_64-windows.zip) · [Linux x64](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-x86_64-linux.tar.gz) · [Linux arm64](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-aarch64-linux.tar.gz) · [macOS Intel](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-x86_64-macos.tar.gz) · [macOS Apple Silicon](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-aarch64-macos.tar.gz)
+
 `lvdou-speech-core` 不带模型。语音模型和 G2P 模型通过参数传入，适合替换模型或做本地实验。
 
 它和 `lvdou-speech` 一样默认直接播放：
@@ -70,6 +74,8 @@
 ```
 
 ## API Server
+
+**下载（完整版）：** [Windows x64](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-x86_64-windows.zip) · [Linux x64](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-x86_64-linux.tar.gz) · [Linux arm64](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-aarch64-linux.tar.gz) · [macOS Intel](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-x86_64-macos.tar.gz) · [macOS Apple Silicon](https://github.com/lenML/lvdou-speech/releases/latest/download/lvdou-speech-aarch64-macos.tar.gz)
 
 `lvdou-speech-server` 提供三个端点：`POST /v1/audio/speech`、`GET /v1/models` 和 `GET /health`。
 
