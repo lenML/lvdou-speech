@@ -46,6 +46,7 @@ impl Cli {
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    cli.output_mode().ensure_supported()?;
     if !(0.25..=4.0).contains(&cli.speed) || !cli.speed.is_finite() {
         anyhow::bail!("--speed 必须在 0.25 到 4.0 之间");
     }

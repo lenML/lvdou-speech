@@ -16,17 +16,18 @@ name = "lvdou-speech-core"
 path = "src/core.rs"
 
 [features]
-default = ["mp3", "aac", "flac", "opus"]
+default = ["mp3", "aac", "flac", "opus", "playback"]
 mp3 = ["lvdou-audio/mp3"]
 aac = ["lvdou-audio/aac"]
 flac = ["lvdou-audio/flac"]
 opus = ["lvdou-audio/opus"]
+playback = ["dep:rodio"]
 
 [dependencies]
 lvdou-core = { path = "../lvdou-core" }
 lvdou-audio = { path = "../lvdou-audio", default-features = false }
 anyhow.workspace = true
 clap.workspace = true
-rodio.workspace = true
+rodio = { workspace = true, optional = true }
 
 [build-dependencies]

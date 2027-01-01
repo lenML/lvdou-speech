@@ -58,3 +58,6 @@ jobs:
 
       - name: Build minimal release binaries
         run: cargo build --workspace --release --no-default-features
+
+      - name: Build release without playback
+        run: cargo build --workspace --release --no-default-features --features mp3,aac,flac,opus
