@@ -9,7 +9,7 @@
 | `x86_64-unknown-linux-gnu` | `ubuntu-22.04` | `lvdou-speech-<tag>-x86_64-linux.tar.gz` | glibc 2.34 基线 |
 | `aarch64-unknown-linux-gnu` | `ubuntu-22.04-arm` | `lvdou-speech-<tag>-aarch64-linux.tar.gz` | glibc 2.34 基线 |
 | `x86_64-apple-darwin` | `macos-15-intel` | `lvdou-speech-<tag>-x86_64-macos.tar.gz` | 部署目标 11.0 |
-| `aarch64-apple-darwin` | `macos-15` | `lvdou-speech-<tag>-aarch64-macos.tar.gz` | 部署目标 11.0 |
+| `aarch64-apple-darwin` | `macos-15-intel` | `lvdou-speech-<tag>-aarch64-macos.tar.gz` | Intel runner 交叉编译，部署目标 11.0 |
 | `x86_64-pc-windows-msvc` | `windows-latest` | `lvdou-speech-<tag>-x86_64-windows.zip` | 无额外运行时依赖 |
 
 压缩包文件名、压缩包内顶层目录以及 `minimal` 包后缀都带发布版本号（如 `v0.2.0`），避免不同版本的下载文件混淆。
