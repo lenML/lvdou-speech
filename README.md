@@ -17,7 +17,7 @@
 请先阅读并遵循这个 Agent Skill：
 https://raw.githubusercontent.com/lenML/lvdou-speech/main/skills/lvdou-speech/SKILL.md
 
-然后使用 lvdou-speech CLI 完成我的请求：<在这里写要合成的内容、音色，或唱歌/说唱要求>
+然后使用 lvdou-speech CLI 完成我的请求：<在这里写要合成的内容、音色，或唱歌/说唱要求，若无要求就生成测试音频>
 ```
 
 ## CLI 程序
@@ -64,15 +64,15 @@ https://raw.githubusercontent.com/lenML/lvdou-speech/main/skills/lvdou-speech/SK
 
 预设可以用下面的参数继续微调：
 
-| 参数 | 作用 | 范围 |
-| --- | --- | --- |
-| `--pitch` | 整体升降调，单位半音 | -48–48 |
-| `--range` | 语调起伏倍数，0 为平调 | 0–4 |
+| 参数      | 作用                                 | 范围   |
+| --------- | ------------------------------------ | ------ |
+| `--pitch` | 整体升降调，单位半音                 | -48–48 |
+| `--range` | 语调起伏倍数，0 为平调               | 0–4    |
 | `--tract` | 声道长度倍数，越大越稚嫩，越小越低沉 | 0.25–4 |
-| `--cord` | 声带谐波增益 | 0–4 |
-| `--air` | 气流噪声增益 | 0–4 |
-| `--shake` | 颤抖幅度，单位半音 | 0–24 |
-| `--crowd` | 同时发声的人数 | 1–32 |
+| `--cord`  | 声带谐波增益                         | 0–4    |
+| `--air`   | 气流噪声增益                         | 0–4    |
+| `--shake` | 颤抖幅度，单位半音                   | 0–24   |
+| `--crowd` | 同时发声的人数                       | 1–32   |
 
 ### 唱歌
 
