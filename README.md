@@ -96,12 +96,6 @@ curl.exe -X POST http://127.0.0.1:8080/v1/audio/speech `
 
 完整字段、错误格式和流式说明见 [docs/api.md](docs/api.md)。
 
-## 模型出处
-
-- 语音模型：[di404/lvdou-tts](https://github.com/di404/lvdou-tts)，仓库内文件为 `models/lvdou-89kb.lvd`。
-- 汉字转拼音模型：[di404/zhima-tts](https://github.com/di404/zhima-tts)，仓库内文件为 `models/g2p.zg2u`。
-- 模型由本项目作者开发，已随仓库提供，构建 `lvdou-speech` 时会直接编进二进制。
-
 ## 构建
 
 需要 Rust stable（项目声明 MSRV 1.88，CI 使用最新 stable）。Linux 构建需要 ALSA 开发库：
@@ -183,6 +177,12 @@ crates/
 ```
 
 更细的模块划分见 [docs/architecture.md](docs/architecture.md)。
+
+## 模型出处
+
+- 语音模型：[di404/lvdou-tts](https://github.com/di404/lvdou-tts)，仓库内文件为 `models/lvdou-89kb.lvd`。
+- 汉字转拼音模型：[di404/zhima-tts](https://github.com/di404/zhima-tts)，仓库内文件为 `models/g2p.zg2u`。
+-
 
 ## 参考项目
 
