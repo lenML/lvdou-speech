@@ -15,7 +15,7 @@
 
 ```txt
 请先阅读并遵循这个 Agent Skill：
-https://raw.githubusercontent.com/lenML/lvdou-speech/main/.agents/skills/lvdou-speech/SKILL.md
+https://raw.githubusercontent.com/lenML/lvdou-speech/main/skills/lvdou-speech/SKILL.md
 
 然后使用 lvdou-speech CLI 完成我的请求：<在这里写要合成的内容、音色，或唱歌/说唱要求>
 ```
